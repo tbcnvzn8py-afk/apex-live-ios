@@ -1,0 +1,90 @@
+import SwiftUI
+
+struct DriverDetailView: View {
+    let entry: LeaderboardEntry
+    let sessionName: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    HStack(spacing: 18) {
+                        DriverAvatar(driver: entry.driver, size: 92)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(entry.driver.displayName).font(.title2.weight(.bold))
+                            Text(entry.driver.teamName).foregroundStyle(Color.pitGrey)
+                            Text("#\(entry.driver.driverNumber) · \(entry.driver.nameAcronym)")
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Color(hex: entry.teamColor))
+                        }
+                        Spacer()
+                    }
+
+                    HStack(spacing: 12) {
+                        MetricBlock(title: "当前名次", value: entry.position == 999 ? "—" : "P\(entry.position)", accent: .redline)
+                        MetricBlock(title: "与领跑者", value: TimingFormat.gap(entry.gapToLeader, position: entry.position), accent: .timingWhite)
+                    }
+
+                    VStack(spacing: 0) {
+                        DetailLine(title: "上一圈", value: TimingFormat.lap(entry.lap?.lapDuration))
+                        DetailLine(title: "圈数", value: entry.lap.map { "第 \($0.lapNumber) 圈" } ?? "—")
+                        DetailLine(title: "第一段", value: TimingFormat.sector(entry.lap?.durationSector1))
+                        DetailLine(title: "第二段", value: TimingFormat.sector(entry.lap?.durationSector2))
+                        DetailLine(title: "第三段", value: TimingFormat.sector(entry.lap?.durationSector3))
+                        DetailLine(title: "本圈尾速", value: entry.lap?.stSpeed.map { "\($0) km/h" } ?? "—")
+                    }
+                    .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
+
+                    VStack(spacing: 0) {
+                        DetailLine(title: "轮胎", value: TimingFormat.compound(entry.stint?.compound))
+                        DetailLine(title: "估算胎龄", value: TimingFormat.tyreAge(entry: entry).map { "\($0) 圈" } ?? "—")
+                        DetailLine(title: "当前 stint", value: entry.stint.map { "第 \($0.stintNumber) 段" } ?? "—")
+                        DetailLine(title: "进站次数", value: "\(entry.pitCount)")
+                    }
+                    .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
+
+                    Text("数据来自 OpenF1。胎龄按当前圈数与 stint 估算；练习赛或数据中断时，部分字段可能为空。")
+                        .font(.caption).foregroundStyle(Color.pitGrey)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(20)
+            }
+            .background(Color.carbon.ignoresSafeArea())
+            .navigationTitle(sessionName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+struct MetricBlock: View {
+    let title: String
+    let value: String
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.caption).foregroundStyle(Color.pitGrey)
+            Text(value).font(.system(size: 28, weight: .black, design: .rounded))
+                .monospacedDigit().foregroundStyle(accent).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+struct DetailLine: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(Color.pitGrey)
+            Spacer()
+            Text(value).monospacedDigit().foregroundStyle(Color.timingWhite)
+        }
+        .font(.subheadline).padding(14)
+        .overlay(alignment: .bottom) { Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 14) }
+    }
+}

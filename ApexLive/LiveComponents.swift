@@ -1,0 +1,150 @@
+import SwiftUI
+
+struct LeaderboardRow: View {
+    let entry: LeaderboardEntry
+
+    var body: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 10) {
+                Text(entry.position == 999 ? "—" : "\(entry.position)")
+                    .font(.system(size: 25, weight: .black, design: .rounded))
+                    .monospacedDigit().frame(width: 30)
+                    .foregroundStyle(entry.position <= 3 ? Color.timingWhite : Color.pitGrey)
+                Rectangle().fill(Color(hex: entry.teamColor))
+                    .frame(width: 3, height: 39)
+                DriverAvatar(driver: entry.driver, size: 38)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.driver.nameAcronym)
+                        .font(.headline.weight(.heavy)).foregroundStyle(Color.timingWhite)
+                    Text(entry.driver.teamName)
+                        .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
+                }
+                Spacer(minLength: 5)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(TimingFormat.gap(entry.gapToLeader, position: entry.position))
+                        .font(.system(.headline, design: .monospaced).weight(.bold))
+                        .foregroundStyle(entry.position == 1 ? Color.redline : Color.timingWhite)
+                    Text(TimingFormat.interval(entry.interval))
+                        .font(.caption2).foregroundStyle(Color.pitGrey)
+                }
+            }
+
+            HStack(spacing: 10) {
+                TyreBadge(compound: entry.stint?.compound)
+                if let age = TimingFormat.tyreAge(entry: entry) {
+                    Text("胎龄 \(age)")
+                }
+                if let lap = entry.lap {
+                    Text("第 \(lap.lapNumber) 圈")
+                    Text(TimingFormat.lap(lap.lapDuration))
+                        .monospacedDigit().foregroundStyle(Color.timingWhite)
+                }
+                if entry.pitCount > 0 { Text("\(entry.pitCount) 停") }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption2)
+            }
+            .font(.caption).foregroundStyle(Color.pitGrey)
+            .padding(.leading, 81)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+}
+
+struct TyreBadge: View {
+    let compound: String?
+
+    var color: Color {
+        switch compound?.uppercased() {
+        case "SOFT": return .red
+        case "MEDIUM": return .yellow
+        case "HARD": return .white
+        case "INTERMEDIATE": return .green
+        case "WET": return .blue
+        default: return .pitGrey
+        }
+    }
+
+    var body: some View {
+        Text(TimingFormat.compound(compound))
+            .font(.caption2.weight(.bold)).foregroundStyle(color)
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(color.opacity(0.65), lineWidth: 1))
+    }
+}
+
+struct RaceControlList: View {
+    let messages: [RaceControlMessage]
+    let drivers: [OpenF1Driver]
+
+    var body: some View {
+        if messages.isEmpty {
+            EmptyState(title: "暂无赛会消息", message: "黄旗、红旗、处罚和安全车通知会显示在这里。")
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(messages) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(item.date.formatted(date: .omitted, time: .shortened))
+                            .font(.caption.monospacedDigit()).foregroundStyle(Color.pitGrey)
+                            .frame(width: 58, alignment: .leading)
+                        Rectangle().fill(flagColor(item.flag)).frame(width: 3)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(item.category).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
+                                if let lap = item.lapNumber { Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey) }
+                            }
+                            Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let number = item.driverNumber,
+                               let driver = drivers.first(where: { $0.driverNumber == number }) {
+                                Text("#\(number) \(driver.fullName)").font(.caption).foregroundStyle(Color.pitGrey)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 13)
+                    Divider().overlay(Color.white.opacity(0.07))
+                }
+            }
+            .background(Color.rubber.opacity(0.42))
+        }
+    }
+
+    private func flagColor(_ flag: String?) -> Color {
+        let value = flag?.uppercased() ?? ""
+        if value.contains("RED") { return .red }
+        if value.contains("YELLOW") || value.contains("BLACK") { return .yellow }
+        if value.contains("GREEN") || value.contains("BLUE") { return .green }
+        if value.contains("CHEQUERED") { return .white }
+        return .pitGrey
+    }
+}
+
+struct ErrorBanner: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.exclamationmark").foregroundStyle(.yellow)
+            Text(message).font(.caption).foregroundStyle(Color.timingWhite)
+            Spacer()
+            Button("重试", action: retry).font(.caption.weight(.bold))
+        }
+        .padding(12).background(Color.yellow.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct DataFooter: View {
+    let lastUpdated: Date?
+    let isRefreshing: Bool
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if isRefreshing { ProgressView().scaleEffect(0.65) }
+            Image(systemName: "arrow.triangle.2.circlepath")
+            Text(lastUpdated.map { "更新于 \($0.formatted(date: .omitted, time: .standard))" } ?? "等待首次更新")
+            Text("· OpenF1")
+        }
+        .font(.caption2).foregroundStyle(Color.pitGrey)
+    }
+}

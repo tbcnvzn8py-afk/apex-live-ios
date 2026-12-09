@@ -1,0 +1,45 @@
+import Foundation
+
+@MainActor
+final class SeasonViewModel: ObservableObject {
+    @Published private(set) var races: [Race] = []
+    @Published private(set) var drivers: [DriverStanding] = []
+    @Published private(set) var constructors: [ConstructorStanding] = []
+    @Published private(set) var season = ""
+    @Published private(set) var isLoading = false
+    @Published var errorMessage: String?
+
+    private let client = APIClient()
+    private var hasLoaded = false
+
+    var nextRace: Race? {
+        races.first { ($0.startDate ?? .distantPast) > Date() }
+    }
+
+    func loadIfNeeded() {
+        guard !hasLoaded, !isLoading else { return }
+        Task { await load() }
+    }
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            async let calendar: CalendarResponse = client.jolpica("current.json")
+            async let driverResult: DriverStandingsResponse = client.jolpica("current/driverstandings.json")
+            async let constructorResult: ConstructorStandingsResponse = client.jolpica("current/constructorstandings.json")
+            let (calendarData, driverData, constructorData) = try await (calendar, driverResult, constructorResult)
+            races = calendarData.MRData.RaceTable.Races.sorted {
+                ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture)
+            }
+            season = calendarData.MRData.RaceTable.season
+            drivers = driverData.MRData.StandingsTable.StandingsLists.first?.DriverStandings ?? []
+            constructors = constructorData.MRData.StandingsTable.StandingsLists.first?.ConstructorStandings ?? []
+            hasLoaded = true
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

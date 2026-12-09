@@ -1,0 +1,57 @@
+name: Test and build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+
+      - name: Run unit tests on iPhone simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for xs in d["devices"].values() for x in xs if "iPhone" in x["name"]))')
+          xcodebuild test -project ApexLive.xcodeproj -scheme ApexLive -configuration Debug -derivedDataPath build/TestDerivedData -destination "platform=iOS Simulator,id=$UDID" CODE_SIGNING_ALLOWED=NO
+
+      - name: Build native iOS release without signing
+        run: |
+          set -euo pipefail
+          xcodebuild build -project ApexLive.xcodeproj -scheme ApexLive -configuration Release -sdk iphoneos -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Package and inspect IPA
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/build/DerivedData/Build/Products/Release-iphoneos/ApexLive.app"
+          test -x "$APP/ApexLive"
+          plutil -lint "$APP/Info.plist"
+          test -f "$APP/AppIcon60x60@2x.png" || test -f "$APP/Assets.car"
+          mkdir -p build/package/Payload
+          cp -R "$APP" build/package/Payload/
+          cd build/package
+          zip -qry ApexLive-unsigned.ipa Payload
+          mv ApexLive-unsigned.ipa "$GITHUB_WORKSPACE/build/"
+          cd "$GITHUB_WORKSPACE"
+          unzip -t build/ApexLive-unsigned.ipa
+          shasum -a 256 build/ApexLive-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexLive-unsigned-ipa
+          path: build/ApexLive-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
