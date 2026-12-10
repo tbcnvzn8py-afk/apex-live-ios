@@ -22,7 +22,7 @@ final class TimingEngineTests: XCTestCase {
             drivers: [driver(1, "VER"), driver(4, "NOR")], positions: positions,
             intervals: [], laps: [], stints: []
         )
-        XCTAssertEqual(rows.map(\.position), [1, 2])
+        XCTAssertEqual(rows.map { $0.position }, [1, 2])
         XCTAssertEqual(rows.first?.driver.driverNumber, 4)
     }
 
