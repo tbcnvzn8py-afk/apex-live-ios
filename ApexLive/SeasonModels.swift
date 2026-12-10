@@ -39,6 +39,14 @@ struct Race: Identifiable, Codable, Hashable {
 
     var id: String { "\(season)-\(round)" }
     var startDate: Date? { Date.fromRace(date: date, time: time) }
+    var estimatedEndDate: Date? { startDate?.addingTimeInterval(3 * 3600) }
+    func isFinished(at date: Date = Date()) -> Bool {
+        (estimatedEndDate ?? .distantFuture) < date
+    }
+    func isOngoing(at date: Date = Date()) -> Bool {
+        guard let startDate else { return false }
+        return startDate <= date && !isFinished(at: date)
+    }
     var chineseName: String {
         let names = [
             "albert_park": "澳大利亚大奖赛", "shanghai": "中国大奖赛", "suzuka": "日本大奖赛",

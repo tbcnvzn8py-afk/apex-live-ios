@@ -123,6 +123,42 @@ enum TimingFormat {
         date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(Locale(identifier: "zh_CN")))
     }
 
+    static func dayNumber(_ date: Date?) -> String {
+        guard let date else { return "--" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd"
+        return formatter.string(from: date)
+    }
+
+    static func weekdayShort(_ date: Date?) -> String {
+        guard let date else { return "待定" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "EEE"
+        return formatter.string(from: date)
+    }
+
+    static func monthTitle(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月"
+        return formatter.string(from: date)
+    }
+
+    static func weekendRange(start: Date, end: Date) -> String {
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日"
+        let first = formatter.string(from: start)
+        let startMonth = calendar.component(.month, from: start)
+        let endMonth = calendar.component(.month, from: end)
+        if startMonth == endMonth {
+            formatter.dateFormat = "d日"
+        }
+        return "\(first) – \(formatter.string(from: end))"
+    }
+
     static func day(_ date: Date?) -> String {
         date?.formatted(.dateTime.day().locale(Locale(identifier: "zh_CN"))) ?? "--"
     }

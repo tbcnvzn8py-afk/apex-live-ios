@@ -13,7 +13,7 @@ final class SeasonViewModel: ObservableObject {
     private var hasLoaded = false
 
     var nextRace: Race? {
-        races.first { ($0.startDate ?? .distantPast) > Date() }
+        races.first { ($0.estimatedEndDate ?? .distantPast) > Date() }
     }
 
     func loadIfNeeded() {

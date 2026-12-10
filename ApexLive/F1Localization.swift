@@ -54,6 +54,39 @@ enum F1Localization {
         return names.first(where: { key.contains($0.0) })?.1 ?? name
     }
 
+    static func grandPrix(_ name: String) -> String {
+        let names = [
+            "Australian Grand Prix": "澳大利亚大奖赛", "Chinese Grand Prix": "中国大奖赛",
+            "Japanese Grand Prix": "日本大奖赛", "Bahrain Grand Prix": "巴林大奖赛",
+            "Saudi Arabian Grand Prix": "沙特阿拉伯大奖赛", "Miami Grand Prix": "迈阿密大奖赛",
+            "Emilia Romagna Grand Prix": "艾米利亚-罗马涅大奖赛", "Monaco Grand Prix": "摩纳哥大奖赛",
+            "Canadian Grand Prix": "加拿大大奖赛", "Spanish Grand Prix": "西班牙大奖赛",
+            "Austrian Grand Prix": "奥地利大奖赛", "British Grand Prix": "英国大奖赛",
+            "Belgian Grand Prix": "比利时大奖赛", "Hungarian Grand Prix": "匈牙利大奖赛",
+            "Dutch Grand Prix": "荷兰大奖赛", "Italian Grand Prix": "意大利大奖赛",
+            "Madrid Grand Prix": "马德里大奖赛", "Azerbaijan Grand Prix": "阿塞拜疆大奖赛",
+            "Malaysian Grand Prix": "马来西亚大奖赛", "Singapore Grand Prix": "新加坡大奖赛",
+            "United States Grand Prix": "美国大奖赛", "Mexico City Grand Prix": "墨西哥城大奖赛",
+            "São Paulo Grand Prix": "圣保罗大奖赛", "Las Vegas Grand Prix": "拉斯维加斯大奖赛",
+            "Qatar Grand Prix": "卡塔尔大奖赛", "Abu Dhabi Grand Prix": "阿布扎比大奖赛"
+        ]
+        return names[name] ?? name.replacingOccurrences(of: "Grand Prix", with: "大奖赛")
+    }
+
+    static func resultStatus(_ status: String?) -> String {
+        guard let status else { return "—" }
+        if status == "Finished" { return "完赛" }
+        if status.hasPrefix("+") { return status.replacingOccurrences(of: "Lap", with: "圈") }
+        let names = [
+            "Retired": "退赛", "Accident": "事故退赛", "Collision": "碰撞退赛",
+            "Engine": "引擎故障", "Brakes": "刹车故障", "Transmission": "变速箱故障",
+            "Electrical": "电气故障", "Hydraulics": "液压故障", "Suspension": "悬挂故障",
+            "Disqualified": "取消资格", "Did not start": "未发车", "Withdrew": "退出比赛",
+            "Did not qualify": "未获参赛资格", "Mechanical": "机械故障", "Wheel": "车轮故障"
+        ]
+        return names[status] ?? status
+    }
+
     static func nationalityFlag(_ nationality: String?) -> String? {
         guard let nationality else { return nil }
         let flags = [

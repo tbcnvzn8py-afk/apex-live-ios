@@ -2,11 +2,17 @@ import SwiftUI
 
 struct LiveView: View {
     @EnvironmentObject private var model: LiveViewModel
+    @EnvironmentObject private var seasonModel: SeasonViewModel
     @State private var selectedEntry: LeaderboardEntry?
     @State private var showSettings = false
-    @State private var page = 0
+    @State private var page = 2
     @State private var searchText = ""
     @State private var favoritesOnly = false
+
+    private var matchingRace: Race? {
+        guard let weekend = model.currentWeekend else { return nil }
+        return seasonModel.races.first { $0.Circuit.circuitName == weekend.circuitName }
+    }
 
     private var visibleRows: [LeaderboardEntry] {
         TimingEngine.filter(
@@ -19,10 +25,10 @@ struct LiveView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 0, pinnedViews: []) {
-                    if let session = model.session {
-                        SessionHeader(
-                            session: session, sessions: model.sessions, meeting: model.meeting,
-                            weather: model.weather, onSelect: model.select
+                    if let weekend = model.currentWeekend {
+                        WeekendHeader(
+                            weekend: weekend, weekends: model.weekends, meeting: model.meeting,
+                            weather: model.weather, onSelect: model.selectWeekend
                         )
                         .padding(.horizontal, 16).padding(.top, 8)
                     }
@@ -33,7 +39,8 @@ struct LiveView: View {
                     }
 
                     Picker("直播内容", selection: $page) {
-                        Text("实时排名").tag(0)
+                        Text("实时计时").tag(0)
+                        Text("比赛结果").tag(2)
                         Text("赛会消息").tag(1)
                     }
                     .pickerStyle(.segmented)
@@ -41,8 +48,10 @@ struct LiveView: View {
 
                     if page == 0 {
                         leaderboard
-                    } else {
+                    } else if page == 1 {
                         RaceControlList(messages: model.messages, drivers: model.rows.map(\.driver))
+                    } else {
+                        WeekendResultsView(race: matchingRace, sessions: model.currentWeekend?.sessions ?? [])
                     }
 
                     DataFooter(
@@ -65,6 +74,9 @@ struct LiveView: View {
                 }
             }
             .refreshable { await model.refresh() }
+            .onChange(of: model.session?.sessionKey) { _ in
+                page = model.session?.isLive() == true ? 0 : 2
+            }
             .sheet(item: $selectedEntry) { entry in
                 DriverDetailView(entry: entry, sessionName: model.session?.localizedName ?? "")
                     .environmentObject(model)
@@ -141,52 +153,58 @@ struct LiveView: View {
     }
 }
 
-struct SessionHeader: View {
-    let session: OpenF1Session
-    let sessions: [OpenF1Session]
+struct WeekendHeader: View {
+    let weekend: RaceWeekend
+    let weekends: [RaceWeekend]
     let meeting: OpenF1Meeting?
     let weather: WeatherSample?
-    let onSelect: (OpenF1Session) -> Void
+    let onSelect: (RaceWeekend) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.countryChinese)
+                    Text(weekend.circuitChineseName)
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.pitGrey)
-                    Text(session.circuitChineseName)
+                    Text(weekend.dateRangeText)
                         .font(.headline).foregroundStyle(Color.timingWhite)
                 }
                 Spacer()
-                StatusPill(text: session.status(), isLive: session.isLive())
+                StatusPill(text: weekend.status(), isLive: weekend.isLive)
             }
 
-            Text(session.localizedName)
-                .font(.system(size: 36, weight: .black, design: .rounded))
+            Text(weekend.title)
+                .font(.system(size: 30, weight: .black, design: .rounded))
                 .foregroundStyle(Color.timingWhite)
+                .minimumScaleFactor(0.8).lineLimit(2)
 
-            HStack(spacing: 14) {
-                Label(TimingFormat.shortDate(session.dateStart), systemImage: "clock")
-                if let weather {
-                    Label("\(Int(weather.trackTemperature.rounded()))°C", systemImage: "thermometer.medium")
+            if weekend.isLive, let session = weekend.representativeSession {
+                Label("当前：\(session.localizedName)", systemImage: "flag.checkered")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.redline)
+            } else {
+                Label(weekend.isFinished ? "完整比赛周结果" : "练习、排位与正赛安排", systemImage: "calendar")
+                    .font(.subheadline).foregroundStyle(Color.pitGrey)
+            }
+
+            if let weather {
+                HStack(spacing: 14) {
+                    Label("\(Int(weather.trackTemperature.rounded()))°C 赛道", systemImage: "thermometer.medium")
                     Label(weather.rainfall > 0 ? "有雨" : "干地", systemImage: weather.rainfall > 0 ? "cloud.rain.fill" : "sun.max.fill")
                 }
+                .font(.caption).foregroundStyle(Color.pitGrey)
             }
-            .font(.caption).foregroundStyle(Color.pitGrey)
 
             Menu {
-                ForEach(sessions.prefix(35)) { item in
-                    Button {
-                        onSelect(item)
-                    } label: {
-                        Label("\(item.countryChinese) · \(item.localizedName)", systemImage: item.sessionKey == session.sessionKey ? "checkmark" : "flag.checkered")
+                ForEach(weekends.prefix(30)) { item in
+                    Button { onSelect(item) } label: {
+                        Label("\(item.title) · \(item.dateRangeText)", systemImage: item.id == weekend.id ? "checkmark" : "flag.checkered")
                     }
                 }
             } label: {
                 HStack {
-                    Text(sessions.isEmpty ? "最近一场" : "切换场次")
+                    Text("切换比赛周")
                     Spacer()
-                    Text("\(session.year) · \(session.location)")
+                    Text(weekend.dateRangeText)
                     Image(systemName: "chevron.up.chevron.down")
                 }
                 .font(.subheadline).foregroundStyle(Color.timingWhite)
@@ -199,9 +217,9 @@ struct SessionHeader: View {
                 Color.rubber
                 HStack {
                     Spacer()
-                    TrackMapView(circuitName: session.circuitShortName, remoteURL: meeting?.circuitImage)
+                    TrackMapView(circuitName: weekend.circuitName, remoteURL: meeting?.circuitImage)
                         .frame(width: 185, height: 125)
-                        .blendMode(.screen).opacity(0.34)
+                        .blendMode(.screen).opacity(0.30)
                 }
                 .padding(.leading, 150)
             }

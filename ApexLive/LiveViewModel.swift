@@ -3,8 +3,16 @@ import Foundation
 @MainActor
 final class LiveViewModel: ObservableObject {
     @Published private(set) var sessions: [OpenF1Session] = []
+    @Published private(set) var meetings: [OpenF1Meeting] = []
+    @Published private(set) var weekends: [RaceWeekend] = []
     @Published private(set) var session: OpenF1Session?
     @Published private(set) var meeting: OpenF1Meeting?
+
+    var currentWeekend: RaceWeekend? {
+        if let weekend = weekends.first(where: { $0.id == session?.meetingKey }) { return weekend }
+        guard let session else { return nil }
+        return RaceWeekend(meeting: meeting, sessions: sessions.filter { $0.meetingKey == session.meetingKey })
+    }
     @Published private(set) var rows: [LeaderboardEntry] = []
     @Published private(set) var messages: [RaceControlMessage] = []
     @Published private(set) var weather: WeatherSample?
@@ -70,7 +78,8 @@ final class LiveViewModel: ObservableObject {
         do {
             async let latest: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "session_key", value: "latest")])
             async let season: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
-            let (latestData, seasonData) = try await (latest, season)
+            async let meetingList: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
+            let (latestData, seasonData, meetingListData) = try await (latest, season, meetingList)
             var available = seasonData.filter { $0.isCancelled != true }
             if available.isEmpty {
                 let previousYear = Calendar.current.component(.year, from: Date()) - 1
@@ -78,6 +87,8 @@ final class LiveViewModel: ObservableObject {
                 available = previous.filter { $0.isCancelled != true }
             }
             sessions = available.sorted { $0.dateStart > $1.dateStart }
+            meetings = meetingListData ?? meetings
+            rebuildWeekends()
             let preferredKey = session?.sessionKey
             let chosen = sessions.first(where: { $0.sessionKey == preferredKey }) ?? latestData.first ?? sessions.first ?? session
             if chosen?.sessionKey != session?.sessionKey {
@@ -98,6 +109,11 @@ final class LiveViewModel: ObservableObject {
         clearContent()
         resetCache()
         Task { await refresh() }
+    }
+
+    func selectWeekend(_ weekend: RaceWeekend) {
+        guard let selected = weekend.representativeSession else { return }
+        select(selected)
     }
 
     func refresh() async {
@@ -134,7 +150,7 @@ final class LiveViewModel: ObservableObject {
             let (drivers, positions, newIntervals, newLaps, stints) = try await (driverData, positionData, intervalData, lapData, stintData)
             let controls = await controlData
             let weatherSamples = await weatherData
-            let meetings = await meetingData
+            let meetingResults = await meetingData
             guard session?.sessionKey == key else { return }
 
             mergeIntervals(newIntervals)
@@ -149,7 +165,13 @@ final class LiveViewModel: ObservableObject {
             if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
                 weather = latestWeather
             }
-            if let latestMeeting = meetings?.first { meeting = latestMeeting }
+            if let latestMeeting = meetingResults?.first {
+                meeting = latestMeeting
+                if !meetings.contains(where: { $0.meetingKey == latestMeeting.meetingKey }) {
+                    meetings.append(latestMeeting)
+                }
+                rebuildWeekends()
+            }
             lastUpdated = Date()
             lastDataDate = [positions.map(\.date).max(), lastIntervalDate, lastLapDate]
                 .compactMap { $0 }.max()
@@ -195,6 +217,16 @@ final class LiveViewModel: ObservableObject {
         pollTask = nil
     }
 
+    private func rebuildWeekends() {
+        let grouped = Dictionary(grouping: sessions, by: \.meetingKey)
+        weekends = grouped.map { key, sessionList in
+            let info = meetings.first(where: { $0.meetingKey == key })
+                ?? (meeting?.meetingKey == key ? meeting : nil)
+            return RaceWeekend(meeting: info, sessions: sessionList)
+        }
+        .sorted { $0.dateStart > $1.dateStart }
+    }
+
     private func clearContent() {
         meeting = nil
         rows = []
@@ -215,7 +247,9 @@ final class LiveViewModel: ObservableObject {
     private func restore(_ snapshot: LiveSnapshot) {
         session = snapshot.session
         meeting = snapshot.meeting
+        meetings = snapshot.meetings
         sessions = snapshot.sessions
+        rebuildWeekends()
         rows = snapshot.rows
         messages = snapshot.messages
         weather = snapshot.weather
@@ -247,7 +281,7 @@ final class LiveViewModel: ObservableObject {
     private func persistSnapshot() async {
         guard let session, let lastUpdated else { return }
         let snapshot = LiveSnapshot(
-            session: session, sessions: sessions, meeting: meeting, rows: rows, messages: messages,
+            session: session, sessions: sessions, meetings: meetings, meeting: meeting, rows: rows, messages: messages,
             weather: weather, intervals: Array(intervalCache.values), laps: Array(lapCache.values),
             lastUpdated: lastUpdated, lastDataDate: lastDataDate
         )
