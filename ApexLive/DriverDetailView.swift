@@ -4,6 +4,7 @@ struct DriverDetailView: View {
     let entry: LeaderboardEntry
     let sessionName: String
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: LiveViewModel
 
     var body: some View {
         NavigationStack {
@@ -40,6 +41,7 @@ struct DriverDetailView: View {
                         DetailLine(title: "估算胎龄", value: TimingFormat.tyreAge(entry: entry).map { "\($0) 圈" } ?? "—")
                         DetailLine(title: "当前 stint", value: entry.stint.map { "第 \($0.stintNumber) 段" } ?? "—")
                         DetailLine(title: "进站次数", value: "\(entry.pitCount)")
+                        DetailLine(title: "较初始排名", value: entry.positionChange.map { $0 > 0 ? "上升 \($0) 位" : $0 < 0 ? "下降 \(abs($0)) 位" : "不变" } ?? "—")
                     }
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
 
@@ -52,7 +54,18 @@ struct DriverDetailView: View {
             .background(Color.carbon.ignoresSafeArea())
             .navigationTitle(sessionName)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() } } }
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        model.toggleFavorite(entry.driver.driverNumber)
+                    } label: {
+                        Image(systemName: model.isFavorite(entry.driver.driverNumber) ? "star.fill" : "star")
+                            .foregroundStyle(model.isFavorite(entry.driver.driverNumber) ? Color.redline : Color.timingWhite)
+                    }
+                    .accessibilityLabel(model.isFavorite(entry.driver.driverNumber) ? "取消关注" : "关注车手")
+                    Button("完成") { dismiss() }
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

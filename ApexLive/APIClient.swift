@@ -43,17 +43,45 @@ struct APIClient {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
-        let (data, response): (Data, URLResponse)
-        do { (data, response) = try await session.data(for: request) }
-        catch { throw error }
-        guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
-        guard 200..<300 ~= http.statusCode else { throw APIError.http(http.statusCode) }
-
-        do { return try Self.decoder.decode(T.self, from: data) }
-        catch { throw APIError.decoding }
+        for attempt in 0..<3 {
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
+                if [429, 500, 502, 503, 504].contains(http.statusCode), attempt < 2 {
+                    let retryAfter = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "")
+                    await Self.backoff(attempt: attempt, retryAfter: retryAfter)
+                    continue
+                }
+                guard 200..<300 ~= http.statusCode else { throw APIError.http(http.statusCode) }
+                do { return try Self.decoder.decode(T.self, from: data) }
+                catch { throw APIError.decoding }
+            } catch let error as APIError {
+                throw error
+            } catch {
+                guard attempt < 2, Self.isRetryable(error) else { throw error }
+                await Self.backoff(attempt: attempt, retryAfter: nil)
+            }
+        }
+        throw APIError.badResponse
     }
 
-    static let decoder: JSONDecoder = {
+    private static func backoff(attempt: Int, retryAfter: Double?) async {
+        let seconds = retryAfter ?? min(4, 0.75 * pow(2, Double(attempt)))
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+
+    private static func isRetryable(_ error: Error) -> Bool {
+        guard let error = error as? URLError else { return false }
+        switch error.code {
+        case .timedOut, .cannotConnectToHost, .cannotFindHost, .networkConnectionLost,
+             .notConnectedToInternet, .dnsLookupFailed, .resourceUnavailable:
+            return true
+        default:
+            return false
+        }
+    }
+
+    static var decoder: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .custom { decoder in
@@ -67,7 +95,7 @@ struct APIClient {
             throw DecodingError.dataCorruptedError(in: box, debugDescription: "Invalid ISO-8601 date: \(value)")
         }
         return decoder
-    }()
+    }
 }
 
 enum OpenF1Query {

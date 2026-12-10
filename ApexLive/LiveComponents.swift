@@ -2,20 +2,36 @@ import SwiftUI
 
 struct LeaderboardRow: View {
     let entry: LeaderboardEntry
+    var isFavorite = false
 
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 10) {
-                Text(entry.position == 999 ? "—" : "\(entry.position)")
-                    .font(.system(size: 25, weight: .black, design: .rounded))
-                    .monospacedDigit().frame(width: 30)
-                    .foregroundStyle(entry.position <= 3 ? Color.timingWhite : Color.pitGrey)
+                VStack(spacing: 1) {
+                    Text(entry.position == 999 ? "—" : "\(entry.position)")
+                        .font(.system(size: 25, weight: .black, design: .rounded))
+                        .foregroundStyle(entry.position <= 3 ? Color.timingWhite : Color.pitGrey)
+                    if let change = entry.positionChange, change != 0 {
+                        HStack(spacing: 1) {
+                            Image(systemName: change > 0 ? "arrow.up" : "arrow.down")
+                            Text("\(abs(change))")
+                        }
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(change > 0 ? Color.green : Color.redline)
+                    }
+                }
+                .monospacedDigit().frame(width: 30)
                 Rectangle().fill(Color(hex: entry.teamColor))
                     .frame(width: 3, height: 39)
                 DriverAvatar(driver: entry.driver, size: 38)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(entry.driver.nameAcronym)
-                        .font(.headline.weight(.heavy)).foregroundStyle(Color.timingWhite)
+                    HStack(spacing: 5) {
+                        Text(entry.driver.nameAcronym)
+                            .font(.headline.weight(.heavy)).foregroundStyle(Color.timingWhite)
+                        if isFavorite {
+                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.redline)
+                        }
+                    }
                     Text(entry.driver.teamName)
                         .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
                 }
@@ -48,6 +64,9 @@ struct LeaderboardRow: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.displayName)，\(entry.driver.teamName)，\(TimingFormat.gap(entry.gapToLeader, position: entry.position))，\(TimingFormat.compound(entry.stint?.compound))")
+        .accessibilityHint("双击查看圈速、轮胎和进站详情")
     }
 }
 
@@ -136,14 +155,21 @@ struct ErrorBanner: View {
 
 struct DataFooter: View {
     let lastUpdated: Date?
+    let lastDataDate: Date?
     let isRefreshing: Bool
+    let autoRefresh: Bool
 
     var body: some View {
-        HStack(spacing: 7) {
-            if isRefreshing { ProgressView().scaleEffect(0.65) }
-            Image(systemName: "arrow.triangle.2.circlepath")
-            Text(lastUpdated.map { "更新于 \($0.formatted(date: .omitted, time: .standard))" } ?? "等待首次更新")
-            Text("· OpenF1")
+        VStack(spacing: 6) {
+            HStack(spacing: 7) {
+                if isRefreshing { ProgressView().scaleEffect(0.65) }
+                Image(systemName: autoRefresh ? "arrow.triangle.2.circlepath" : "pause.circle")
+                Text(lastUpdated.map { "更新于 \($0.formatted(date: .omitted, time: .standard))" } ?? "等待首次更新")
+                Text("· OpenF1")
+            }
+            if let lastDataDate {
+                Text("数据时间 \(lastDataDate.formatted(date: .omitted, time: .standard)) · \(autoRefresh ? "自动刷新开启" : "自动刷新已暂停")")
+            }
         }
         .font(.caption2).foregroundStyle(Color.pitGrey)
     }

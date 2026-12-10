@@ -1,0 +1,68 @@
+import Foundation
+
+struct LiveSnapshot: Codable {
+    static let currentVersion = 1
+
+    let version: Int
+    let session: OpenF1Session
+    let sessions: [OpenF1Session]
+    let rows: [LeaderboardEntry]
+    let messages: [RaceControlMessage]
+    let weather: WeatherSample?
+    let intervals: [IntervalUpdate]
+    let laps: [LapUpdate]
+    let lastUpdated: Date
+    let lastDataDate: Date?
+
+    init(
+        session: OpenF1Session, sessions: [OpenF1Session], rows: [LeaderboardEntry],
+        messages: [RaceControlMessage], weather: WeatherSample?,
+        intervals: [IntervalUpdate], laps: [LapUpdate],
+        lastUpdated: Date, lastDataDate: Date?
+    ) {
+        version = Self.currentVersion
+        self.session = session
+        self.sessions = sessions
+        self.rows = rows
+        self.messages = messages
+        self.weather = weather
+        self.intervals = intervals
+        self.laps = laps
+        self.lastUpdated = lastUpdated
+        self.lastDataDate = lastDataDate
+    }
+}
+
+actor LiveCacheStore {
+    private let fileURL: URL
+
+    init(fileURL: URL? = nil) {
+        if let fileURL {
+            self.fileURL = fileURL
+        } else {
+            let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            self.fileURL = directory.appendingPathComponent("apex-live-snapshot-v1.json")
+        }
+    }
+
+    func load() -> LiveSnapshot? {
+        guard let data = try? Data(contentsOf: fileURL),
+              let snapshot = try? APIClient.decoder.decode(LiveSnapshot.self, from: data),
+              snapshot.version == LiveSnapshot.currentVersion else { return nil }
+        return snapshot
+    }
+
+    func save(_ snapshot: LiveSnapshot) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(snapshot)
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: fileURL, options: .atomic)
+    }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}

@@ -9,13 +9,26 @@ struct SettingsView: View {
             List {
                 Section("直播更新") {
                     Toggle("自动刷新", isOn: $model.autoRefresh)
-                    LabeledContent("比赛期间", value: "每 6 秒")
-                    LabeledContent("非比赛期间", value: "每 60 秒")
+                    Picker("比赛期间刷新", selection: $model.liveRefreshInterval) {
+                        Text("每 5 秒 · 更及时").tag(5)
+                        Text("每 10 秒 · 推荐").tag(10)
+                        Text("每 20 秒 · 省电").tag(20)
+                    }
+                    LabeledContent("非比赛期间", value: "每 5 分钟")
+                    LabeledContent("已关注车手", value: "\(model.favoriteNumbers.count)")
                     LabeledContent("当前时区", value: TimeZone.current.identifier)
                     Button {
                         Task { await model.refresh() }
                     } label: {
                         Label("立即刷新", systemImage: "arrow.clockwise")
+                    }
+                }
+
+                Section("离线数据") {
+                    Text("每次成功更新后自动保存最近场次。断网时仍可查看排名、圈速和赛会消息。")
+                        .font(.caption).foregroundStyle(Color.pitGrey)
+                    Button("清除离线缓存", role: .destructive) {
+                        model.clearOfflineCache()
                     }
                 }
 

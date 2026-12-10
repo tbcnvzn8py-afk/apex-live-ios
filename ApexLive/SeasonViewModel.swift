@@ -25,21 +25,30 @@ final class SeasonViewModel: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        do {
-            async let calendar: CalendarResponse = client.jolpica("current.json")
-            async let driverResult: DriverStandingsResponse = client.jolpica("current/driverstandings.json")
-            async let constructorResult: ConstructorStandingsResponse = client.jolpica("current/constructorstandings.json")
-            let (calendarData, driverData, constructorData) = try await (calendar, driverResult, constructorResult)
+        async let calendar: CalendarResponse? = try? await client.jolpica("current.json")
+        async let driverResult: DriverStandingsResponse? = try? await client.jolpica("current/driverstandings.json")
+        async let constructorResult: ConstructorStandingsResponse? = try? await client.jolpica("current/constructorstandings.json")
+        let (calendarData, driverData, constructorData) = await (calendar, driverResult, constructorResult)
+
+        if let calendarData {
             races = calendarData.MRData.RaceTable.Races.sorted {
                 ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture)
             }
             season = calendarData.MRData.RaceTable.season
-            drivers = driverData.MRData.StandingsTable.StandingsLists.first?.DriverStandings ?? []
-            constructors = constructorData.MRData.StandingsTable.StandingsLists.first?.ConstructorStandings ?? []
-            hasLoaded = true
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
+        if let driverData {
+            drivers = driverData.MRData.StandingsTable.StandingsLists.first?.DriverStandings ?? []
+        }
+        if let constructorData {
+            constructors = constructorData.MRData.StandingsTable.StandingsLists.first?.ConstructorStandings ?? []
+        }
+
+        let successCount = [calendarData != nil, driverData != nil, constructorData != nil].filter { $0 }.count
+        if successCount == 0 {
+            errorMessage = "赛季服务暂时不可用，请稍后重试。"
+            return
+        }
+        hasLoaded = true
+        errorMessage = successCount == 3 ? nil : "部分赛季数据未能更新，其余内容仍可使用。"
     }
 }

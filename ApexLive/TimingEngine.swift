@@ -9,6 +9,8 @@ enum TimingEngine {
         stints: [Stint]
     ) -> [LeaderboardEntry] {
         let latestPositions = newest(positions, by: \.date)
+        let initialPositions = Dictionary(grouping: positions, by: \.driverNumber)
+            .compactMapValues { $0.min(by: { $0.date < $1.date })?.position }
         let latestIntervals = newest(intervals, by: \.date)
         let latestLaps = newest(laps) { $0.dateStart ?? .distantPast }
         let latestStints = Dictionary(grouping: stints, by: \.driverNumber)
@@ -17,8 +19,13 @@ enum TimingEngine {
 
         return drivers.map { driver in
             let number = driver.driverNumber
+            let latest = latestPositions[number]?.position
+            let change = latest.flatMap { current in
+                initialPositions[number].map { $0 - current }
+            }
             return LeaderboardEntry(
-                position: latestPositions[number]?.position ?? 999,
+                position: latest ?? 999,
+                positionChange: change,
                 driver: driver,
                 gapToLeader: latestIntervals[number]?.gapToLeader,
                 interval: latestIntervals[number]?.interval,
@@ -30,6 +37,23 @@ enum TimingEngine {
         .sorted {
             if $0.position == $1.position { return $0.driver.driverNumber < $1.driver.driverNumber }
             return $0.position < $1.position
+        }
+    }
+
+    static func filter(
+        _ rows: [LeaderboardEntry], query: String,
+        favoritesOnly: Bool, favorites: Set<Int>
+    ) -> [LeaderboardEntry] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return rows.filter { entry in
+            if favoritesOnly && !favorites.contains(entry.driver.driverNumber) { return false }
+            guard !term.isEmpty else { return true }
+            let driver = entry.driver
+            return driver.fullName.lowercased().contains(term)
+                || driver.displayName.lowercased().contains(term)
+                || driver.nameAcronym.lowercased().contains(term)
+                || driver.teamName.lowercased().contains(term)
+                || String(driver.driverNumber).contains(term)
         }
     }
 
@@ -95,6 +119,17 @@ enum TimingFormat {
 
     static func shortDate(_ date: Date) -> String {
         date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
+
+    static func countdown(to date: Date?, from now: Date) -> String {
+        guard let date else { return "时间待定" }
+        let seconds = max(0, Int(date.timeIntervalSince(now)))
+        let days = seconds / 86_400
+        let hours = (seconds % 86_400) / 3_600
+        let minutes = (seconds % 3_600) / 60
+        if days > 0 { return "还有 \(days) 天 \(hours) 小时" }
+        if hours > 0 { return "还有 \(hours) 小时 \(minutes) 分钟" }
+        return seconds == 0 ? "即将开始" : "还有 \(max(1, minutes)) 分钟"
     }
 
     static func fullDate(_ date: Date?) -> String {

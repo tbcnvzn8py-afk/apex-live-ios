@@ -10,12 +10,26 @@ final class LiveViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var isRefreshing = false
     @Published private(set) var lastUpdated: Date?
+    @Published private(set) var lastDataDate: Date?
+    @Published private(set) var favoriteNumbers: Set<Int>
     @Published var errorMessage: String?
-    @Published var autoRefresh = true {
-        didSet { autoRefresh ? startPolling() : stopPolling() }
+    @Published var autoRefresh: Bool {
+        didSet {
+            defaults.set(autoRefresh, forKey: "live.autoRefresh")
+            autoRefresh ? startPolling() : stopPolling()
+        }
+    }
+    @Published var liveRefreshInterval: Int {
+        didSet {
+            defaults.set(liveRefreshInterval, forKey: "live.refreshInterval")
+            stopPolling()
+            startPolling()
+        }
     }
 
     private let client = APIClient()
+    private let defaults: UserDefaults
+    private let cacheStore: LiveCacheStore
     private var hasStarted = false
     private var pollTask: Task<Void, Never>?
     private var pendingRefresh = false
@@ -24,32 +38,51 @@ final class LiveViewModel: ObservableObject {
     private var lastIntervalDate: Date?
     private var lastLapDate: Date?
 
+    init(defaults: UserDefaults = .standard, cacheStore: LiveCacheStore = LiveCacheStore()) {
+        self.defaults = defaults
+        self.cacheStore = cacheStore
+        autoRefresh = defaults.object(forKey: "live.autoRefresh") as? Bool ?? true
+        let savedInterval = defaults.integer(forKey: "live.refreshInterval")
+        liveRefreshInterval = [5, 10, 20].contains(savedInterval) ? savedInterval : 10
+        favoriteNumbers = Set(defaults.array(forKey: "live.favoriteDrivers") as? [Int] ?? [])
+    }
+
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
-        isLoading = true
+        isLoading = rows.isEmpty
         defer { isLoading = false }
+
+        if let snapshot = await cacheStore.load() { restore(snapshot) }
         do {
             async let latest: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "session_key", value: "latest")])
             async let season: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
             let (latestData, seasonData) = try await (latest, season)
-            sessions = seasonData.filter { $0.isCancelled != true }.sorted { $0.dateStart > $1.dateStart }
-            session = latestData.first ?? sessions.first
-            resetCache()
+            var available = seasonData.filter { $0.isCancelled != true }
+            if available.isEmpty {
+                let previousYear = Calendar.current.component(.year, from: Date()) - 1
+                let previous: [OpenF1Session] = try await client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(previousYear))])
+                available = previous.filter { $0.isCancelled != true }
+            }
+            sessions = available.sorted { $0.dateStart > $1.dateStart }
+            let preferredKey = session?.sessionKey
+            let chosen = sessions.first(where: { $0.sessionKey == preferredKey }) ?? latestData.first ?? sessions.first ?? session
+            if chosen?.sessionKey != session?.sessionKey {
+                clearContent()
+                resetCache()
+            }
+            session = chosen
             await refresh()
             startPolling()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = rows.isEmpty ? error.localizedDescription : "网络连接失败，正在显示离线数据。"
         }
     }
 
     func select(_ newSession: OpenF1Session) {
         guard newSession.sessionKey != session?.sessionKey else { return }
         session = newSession
-        rows = []
-        messages = []
-        weather = nil
-        lastUpdated = nil
+        clearContent()
         resetCache()
         Task { await refresh() }
     }
@@ -67,6 +100,9 @@ final class LiveViewModel: ObservableObject {
             }
         }
 
+        if current.isLive(), let lastUpdated, Date().timeIntervalSince(lastUpdated) > 120 {
+            resetCache()
+        }
         let reference = min(max(Date(), current.dateStart), current.dateEnd)
         let initialStart = max(current.dateStart, reference.addingTimeInterval(-600))
         let intervalStart = lastIntervalDate?.addingTimeInterval(-2) ?? initialStart
@@ -92,21 +128,45 @@ final class LiveViewModel: ObservableObject {
                 drivers: drivers, positions: positions,
                 intervals: Array(intervalCache.values), laps: Array(lapCache.values), stints: stints
             )
-            messages = Array((controls ?? []).sorted { $0.date > $1.date }.prefix(80))
-            weather = weatherSamples?.max(by: { $0.date < $1.date })
+            if let controls {
+                messages = Array(controls.sorted { $0.date > $1.date }.prefix(80))
+            }
+            if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
+                weather = latestWeather
+            }
             lastUpdated = Date()
+            lastDataDate = [positions.map(\.date).max(), lastIntervalDate, lastLapDate]
+                .compactMap { $0 }.max()
             errorMessage = nil
+            await persistSnapshot()
         } catch {
             guard session?.sessionKey == key else { return }
-            errorMessage = error.localizedDescription
+            errorMessage = rows.isEmpty ? error.localizedDescription : "更新失败，继续显示上次成功数据。\(error.localizedDescription)"
         }
+    }
+
+    func toggleFavorite(_ driverNumber: Int) {
+        if favoriteNumbers.contains(driverNumber) {
+            favoriteNumbers.remove(driverNumber)
+        } else {
+            favoriteNumbers.insert(driverNumber)
+        }
+        defaults.set(favoriteNumbers.sorted(), forKey: "live.favoriteDrivers")
+    }
+
+    func isFavorite(_ driverNumber: Int) -> Bool {
+        favoriteNumbers.contains(driverNumber)
+    }
+
+    func clearOfflineCache() {
+        Task { await cacheStore.clear() }
     }
 
     func startPolling() {
         guard autoRefresh, pollTask == nil else { return }
         pollTask = Task { @MainActor in
             while !Task.isCancelled {
-                let seconds: UInt64 = session?.isLive() == true ? 6 : 60
+                let seconds = UInt64(session?.isLive() == true ? liveRefreshInterval : 300)
                 try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
                 if !Task.isCancelled, hasStarted { await refresh() }
             }
@@ -118,11 +178,44 @@ final class LiveViewModel: ObservableObject {
         pollTask = nil
     }
 
+    private func clearContent() {
+        rows = []
+        messages = []
+        weather = nil
+        lastUpdated = nil
+        lastDataDate = nil
+        errorMessage = nil
+    }
+
     private func resetCache() {
         intervalCache.removeAll()
         lapCache.removeAll()
         lastIntervalDate = nil
         lastLapDate = nil
+    }
+
+    private func restore(_ snapshot: LiveSnapshot) {
+        session = snapshot.session
+        sessions = snapshot.sessions
+        rows = snapshot.rows
+        messages = snapshot.messages
+        weather = snapshot.weather
+        lastUpdated = snapshot.lastUpdated
+        lastDataDate = snapshot.lastDataDate
+        intervalCache = Dictionary(uniqueKeysWithValues: snapshot.intervals.map { ($0.driverNumber, $0) })
+        lapCache = Dictionary(uniqueKeysWithValues: snapshot.laps.map { ($0.driverNumber, $0) })
+        lastIntervalDate = intervalCache.values.map(\.date).max()
+        lastLapDate = lapCache.values.compactMap(\.dateStart).max()
+    }
+
+    private func persistSnapshot() async {
+        guard let session, let lastUpdated else { return }
+        let snapshot = LiveSnapshot(
+            session: session, sessions: sessions, rows: rows, messages: messages,
+            weather: weather, intervals: Array(intervalCache.values), laps: Array(lapCache.values),
+            lastUpdated: lastUpdated, lastDataDate: lastDataDate
+        )
+        try? await cacheStore.save(snapshot)
     }
 
     private func mergeIntervals(_ values: [IntervalUpdate]) {

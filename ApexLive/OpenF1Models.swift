@@ -149,8 +149,9 @@ struct WeatherSample: Codable, Hashable {
     let windSpeed: Double
 }
 
-struct LeaderboardEntry: Identifiable, Hashable {
+struct LeaderboardEntry: Identifiable, Codable, Hashable {
     let position: Int
+    let positionChange: Int?
     let driver: OpenF1Driver
     let gapToLeader: NumberOrString?
     let interval: NumberOrString?

@@ -57,6 +57,7 @@ struct Race: Identifiable, Codable, Hashable {
                       ("冲刺排位", SprintQualifying), ("冲刺赛", Sprint), ("排位赛", Qualifying)]
         if startDate != nil { result.append(("正赛", EventTime(date: date, time: time))) }
         return result.compactMap { name, value in value.map { (name, $0) } }
+            .sorted { ($0.1.value ?? .distantFuture) < ($1.1.value ?? .distantFuture) }
     }
 }
 

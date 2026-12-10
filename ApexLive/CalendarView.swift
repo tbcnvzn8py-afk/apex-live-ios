@@ -47,17 +47,23 @@ struct NextRaceCard: View {
     let race: Race
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("下一站").font(.subheadline.weight(.bold)).foregroundStyle(Color.redline)
-                Spacer()
-                Text("第 \(race.round) 轮").font(.caption).foregroundStyle(Color.pitGrey)
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("下一站").font(.subheadline.weight(.bold)).foregroundStyle(Color.redline)
+                    Spacer()
+                    Text("第 \(race.round) 轮").font(.caption).foregroundStyle(Color.pitGrey)
+                }
+                Text(race.chineseName).font(.system(size: 30, weight: .black, design: .rounded))
+                Text(race.Circuit.circuitName).font(.subheadline).foregroundStyle(Color.pitGrey)
+                Text(TimingFormat.countdown(to: race.startDate, from: context.date))
+                    .font(.system(size: 23, weight: .heavy, design: .rounded)).monospacedDigit()
+                Divider().overlay(Color.white.opacity(0.12))
+                Label(TimingFormat.fullDate(race.startDate), systemImage: "flag.checkered")
+                    .font(.subheadline.weight(.semibold))
+                Text("设备本地时间 · \(TimeZone.current.identifier)")
+                    .font(.caption2).foregroundStyle(Color.pitGrey)
             }
-            Text(race.chineseName).font(.system(size: 30, weight: .black, design: .rounded))
-            Text(race.Circuit.circuitName).font(.subheadline).foregroundStyle(Color.pitGrey)
-            Divider().overlay(Color.white.opacity(0.12))
-            Label(TimingFormat.fullDate(race.startDate), systemImage: "flag.checkered")
-                .font(.subheadline.weight(.semibold))
         }
         .padding(18)
         .background {

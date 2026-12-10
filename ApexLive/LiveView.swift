@@ -5,6 +5,15 @@ struct LiveView: View {
     @State private var selectedEntry: LeaderboardEntry?
     @State private var showSettings = false
     @State private var page = 0
+    @State private var searchText = ""
+    @State private var favoritesOnly = false
+
+    private var visibleRows: [LeaderboardEntry] {
+        TimingEngine.filter(
+            model.rows, query: searchText,
+            favoritesOnly: favoritesOnly, favorites: model.favoriteNumbers
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +45,10 @@ struct LiveView: View {
                         RaceControlList(messages: model.messages, drivers: model.rows.map(\.driver))
                     }
 
-                    DataFooter(lastUpdated: model.lastUpdated, isRefreshing: model.isRefreshing)
+                    DataFooter(
+                        lastUpdated: model.lastUpdated, lastDataDate: model.lastDataDate,
+                        isRefreshing: model.isRefreshing, autoRefresh: model.autoRefresh
+                    )
                         .padding(.vertical, 20)
                 }
             }
@@ -55,6 +67,7 @@ struct LiveView: View {
             .refreshable { await model.refresh() }
             .sheet(item: $selectedEntry) { entry in
                 DriverDetailView(entry: entry, sessionName: model.session?.localizedName ?? "")
+                    .environmentObject(model)
             }
             .sheet(isPresented: $showSettings) { SettingsView().environmentObject(model) }
         }
@@ -75,24 +88,55 @@ struct LiveView: View {
                 action: { Task { await model.refresh() } }
             )
         } else {
-            HStack {
-                Text("名次 / 车手")
-                Spacer()
-                Text("与领跑者差距")
-            }
-            .font(.caption).foregroundStyle(Color.pitGrey)
-            .padding(.horizontal, 16).padding(.bottom, 8)
-
-            LazyVStack(spacing: 0) {
-                ForEach(model.rows) { entry in
-                    Button { selectedEntry = entry } label: {
-                        LeaderboardRow(entry: entry)
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.pitGrey)
+                TextField("车手、车队或编号", text: $searchText)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                if !searchText.isEmpty {
+                    Button { searchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.pitGrey)
                     }
-                    .buttonStyle(.plain)
-                    Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 76)
+                    .accessibilityLabel("清除搜索")
                 }
+                Button { favoritesOnly.toggle() } label: {
+                    Image(systemName: favoritesOnly ? "star.fill" : "star")
+                        .foregroundStyle(favoritesOnly ? Color.redline : Color.pitGrey)
+                        .frame(width: 32, height: 32)
+                }
+                .accessibilityLabel(favoritesOnly ? "显示全部车手" : "只看关注车手")
             }
-            .background(Color.rubber.opacity(0.42))
+            .padding(.horizontal, 10)
+            .background(Color.rubber, in: RoundedRectangle(cornerRadius: 10))
+            .padding(.horizontal, 16).padding(.bottom, 12)
+
+            if visibleRows.isEmpty {
+                EmptyState(
+                    title: "没有匹配的车手",
+                    message: favoritesOnly && model.favoriteNumbers.isEmpty ? "打开车手详情，点星标即可加入关注。" : "试试车手缩写、车队名称或清空搜索。"
+                )
+                Button("清除筛选") { searchText = ""; favoritesOnly = false }
+                    .buttonStyle(.bordered).padding(.bottom, 16)
+            } else {
+                HStack {
+                    Text("名次 / 车手 · \(visibleRows.count) 台")
+                    Spacer()
+                    Text("与领跑者差距")
+                }
+                .font(.caption).foregroundStyle(Color.pitGrey)
+                .padding(.horizontal, 16).padding(.bottom, 8)
+
+                LazyVStack(spacing: 0) {
+                    ForEach(visibleRows) { entry in
+                        Button { selectedEntry = entry } label: {
+                            LeaderboardRow(entry: entry, isFavorite: model.isFavorite(entry.driver.driverNumber))
+                        }
+                        .buttonStyle(.plain)
+                        Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 76)
+                    }
+                }
+                .background(Color.rubber.opacity(0.42))
+            }
         }
     }
 }
