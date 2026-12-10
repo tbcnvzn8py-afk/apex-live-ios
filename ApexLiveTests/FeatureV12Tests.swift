@@ -34,8 +34,13 @@ final class FeatureV12Tests: XCTestCase {
     func testOfficialMediaCatalogAndMeetingDecoding() throws {
         XCTAssertEqual(
             MediaCatalog.teamLogoURL(teamName: "McLaren")?.absoluteString,
-            "https://media.formula1.com/content/dam/fom-website/teams/2025/mclaren-logo.png"
+            "https://media.formula1.com/image/upload/c_lfill,w_440/q_auto/v1740000001/common/f1/2026/mclaren/2026mclarenlogowhite.webp"
         )
+        XCTAssertEqual(MediaCatalog.teamKey("Red Bull"), "redbullracing")
+        XCTAssertEqual(MediaCatalog.teamKey("RB F1 Team"), "racingbulls")
+        XCTAssertEqual(MediaCatalog.teamAssetName("Audi"), "team_audi")
+        XCTAssertEqual(MediaCatalog.teamAssetName("Cadillac F1 Team"), "team_cadillac")
+        XCTAssertEqual(F1Localization.nationalityFlag("British"), "🇬🇧")
         let remote = "https://example.com/track.png"
         XCTAssertEqual(MediaCatalog.trackImageURL(circuitName: "Yas Marina Circuit", remoteURL: remote)?.absoluteString, remote)
         XCTAssertTrue(MediaCatalog.trackImageURL(circuitName: "Yas Marina Circuit")?.absoluteString.contains("Abu%20Dhabi") == true)

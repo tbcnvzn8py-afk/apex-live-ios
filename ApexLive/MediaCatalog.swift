@@ -1,16 +1,33 @@
 import Foundation
 
 enum MediaCatalog {
-    static func teamLogoURL(teamName: String) -> URL? {
+    static func teamKey(_ teamName: String) -> String? {
         let key = teamName.lowercased()
-        let slugs = [
-            "mclaren": "mclaren", "ferrari": "ferrari", "red bull racing": "red-bull-racing",
-            "mercedes": "mercedes", "aston martin": "aston-martin", "alpine": "alpine",
-            "williams": "williams", "racing bulls": "racing-bulls", "haas": "haas",
-            "sauber": "kick-sauber"
-        ]
-        guard let slug = slugs.first(where: { key.contains($0.key) })?.value else { return nil }
-        return URL(string: "https://media.formula1.com/content/dam/fom-website/teams/2025/\(slug)-logo.png")
+        if key.contains("red bull racing") || key == "red bull" { return "redbullracing" }
+        if key.contains("racing bulls") || key.contains("rb f1") { return "racingbulls" }
+        if key.contains("mclaren") { return "mclaren" }
+        if key.contains("ferrari") { return "ferrari" }
+        if key.contains("mercedes") { return "mercedes" }
+        if key.contains("aston martin") { return "astonmartin" }
+        if key.contains("alpine") { return "alpine" }
+        if key.contains("williams") { return "williams" }
+        if key.contains("haas") { return "haas" }
+        if key.contains("audi") || key.contains("sauber") { return "audi" }
+        if key.contains("cadillac") { return "cadillac" }
+        return nil
+    }
+
+    static func teamAssetName(_ teamName: String) -> String? {
+        teamKey(teamName).map { "team_" + $0 }
+    }
+
+    static func driverAssetName(_ code: String) -> String {
+        "driver_" + code.uppercased()
+    }
+
+    static func teamLogoURL(teamName: String) -> URL? {
+        guard let key = teamKey(teamName) else { return nil }
+        return URL(string: "https://media.formula1.com/image/upload/c_lfill,w_440/q_auto/v1740000001/common/f1/2026/\(key)/2026\(key)logowhite.webp")
     }
 
     static func trackImageURL(circuitName: String, remoteURL: String? = nil) -> URL? {

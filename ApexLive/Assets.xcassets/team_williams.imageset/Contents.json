@@ -1,0 +1,23 @@
+{
+  "images": [
+    {
+      "filename": "team_williams.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "team_williams@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "team_williams@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

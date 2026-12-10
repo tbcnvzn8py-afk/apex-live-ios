@@ -2,19 +2,20 @@ import SwiftUI
 
 struct StandingsView: View {
     @EnvironmentObject private var model: SeasonViewModel
-    @EnvironmentObject private var liveModel: LiveViewModel
     @State private var selection = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 14) {
-                    Picker("积分类型", selection: $selection) {
-                        Text("车手积分").tag(0)
-                        Text("车队积分").tag(1)
+                    Text(model.season.isEmpty ? "赛季排名" : "\(model.season) 排名")
+                        .font(.title2.weight(.bold)).frame(maxWidth: .infinity, alignment: .center)
+                    Picker("排名类型", selection: $selection) {
+                        Text("车手").tag(0)
+                        Text("车队").tag(1)
                     }
                     .pickerStyle(.segmented)
-                    .padding(.horizontal, 16).padding(.top, 10)
+                    .padding(.horizontal, 16)
 
                     if let error = model.errorMessage {
                         ErrorBanner(message: error) { Task { await model.load() } }
@@ -23,15 +24,28 @@ struct StandingsView: View {
 
                     if model.isLoading && model.drivers.isEmpty {
                         ProgressView().tint(.redline).padding(50)
-                    } else if selection == 0 {
-                        driverList
                     } else {
-                        constructorList
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text(selection == 0 ? "车手" : "车队")
+                                Spacer()
+                                Text("胜").frame(width: 48)
+                                Text("积分").frame(width: 64)
+                            }
+                            .font(.subheadline).foregroundStyle(Color.pitGrey)
+                            .padding(.horizontal, 18).padding(.vertical, 8)
+
+                            if selection == 0 { driverList } else { constructorList }
+                        }
+                        .background(Color.rubber.opacity(0.52))
+                        .clipShape(RoundedRectangle(cornerRadius: 26))
+                        .padding(.horizontal, 12)
                     }
 
-                    Text("赛季 \(model.season.isEmpty ? "—" : model.season) · Jolpica")
-                        .font(.caption2).foregroundStyle(Color.pitGrey).padding(.vertical, 12)
+                    Text("官方图片已内置 · 赛季 \(model.season.isEmpty ? "—" : model.season)")
+                        .font(.caption2).foregroundStyle(Color.pitGrey).padding(.vertical, 10)
                 }
+                .padding(.top, 6)
             }
             .background(Color.carbon.ignoresSafeArea())
             .navigationTitle("积分榜")
@@ -46,33 +60,12 @@ struct StandingsView: View {
         if model.drivers.isEmpty {
             EmptyState(title: "暂无车手积分", message: "赛季开始后会自动更新。", action: { Task { await model.load() } })
         } else {
-            let leader = Double(model.drivers.first?.points ?? "0") ?? 0
             LazyVStack(spacing: 0) {
                 ForEach(model.drivers) { item in
-                    HStack(spacing: 12) {
-                        StandingPosition(value: item.position)
-                        let teamName = item.Constructors.first?.name ?? ""
-                        DriverPhotoView(
-                            urlString: liveModel.rows.first(where: { $0.driver.nameAcronym == item.Driver.code })?.driver.headshotURL,
-                            code: item.Driver.code ?? "—", teamName: teamName, size: 42
-                        )
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.Driver.chineseName).font(.headline).foregroundStyle(Color.timingWhite)
-                            HStack(spacing: 6) {
-                                if let code = item.Driver.code { Text(code).font(.caption.weight(.bold)).foregroundStyle(Color.redline) }
-                                if let number = item.Driver.permanentNumber { Text("#\(number)") }
-                                Text(item.Constructors.first?.chineseName ?? "—")
-                            }
-                            .font(.caption).foregroundStyle(Color.pitGrey)
-                        }
-                        Spacer()
-                        PointsView(points: item.points, wins: item.wins, leader: leader)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 13)
-                    Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 60)
+                    DriverStandingRow(item: item)
+                    Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 102)
                 }
             }
-            .background(Color.rubber.opacity(0.42))
         }
     }
 
@@ -81,51 +74,87 @@ struct StandingsView: View {
         if model.constructors.isEmpty {
             EmptyState(title: "暂无车队积分", message: "赛季开始后会自动更新。", action: { Task { await model.load() } })
         } else {
-            let leader = Double(model.constructors.first?.points ?? "0") ?? 0
             LazyVStack(spacing: 0) {
                 ForEach(model.constructors) { item in
-                    HStack(spacing: 12) {
-                        StandingPosition(value: item.position)
-                        TeamLogoView(teamName: item.Constructor.name, size: 42)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.Constructor.chineseName).font(.headline).foregroundStyle(Color.timingWhite)
-                            Text(item.Constructor.nationality).font(.caption).foregroundStyle(Color.pitGrey)
-                        }
-                        Spacer()
-                        PointsView(points: item.points, wins: item.wins, leader: leader)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 14)
-                    Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 60)
+                    ConstructorStandingRow(item: item, drivers: drivers(for: item.Constructor))
+                    Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 102)
                 }
             }
-            .background(Color.rubber.opacity(0.42))
         }
     }
-}
 
-struct StandingPosition: View {
-    let value: String
-    var body: some View {
-        Text(value).font(.system(size: 24, weight: .black, design: .rounded))
-            .monospacedDigit().foregroundStyle((Int(value) ?? 99) <= 3 ? Color.timingWhite : Color.pitGrey)
-            .frame(width: 32)
-    }
-}
-
-struct PointsView: View {
-    let points: String
-    let wins: String
-    let leader: Double
-
-    var body: some View {
-        let numeric = Double(points) ?? 0
-        VStack(alignment: .trailing, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(points).font(.system(.title3, design: .rounded).weight(.black)).monospacedDigit()
-                Text("分").font(.caption2).foregroundStyle(Color.pitGrey)
+    private func drivers(for constructor: Constructor) -> String {
+        model.drivers.filter { item in
+            item.Constructors.contains {
+                MediaCatalog.teamKey($0.name) == MediaCatalog.teamKey(constructor.name)
             }
-            Text("\(wins) 胜" + (numeric < leader ? " · 落后 \(Int(leader - numeric))" : ""))
-                .font(.caption2).foregroundStyle(Color.pitGrey)
         }
+        .map { $0.Driver.chineseName }
+        .joined(separator: "、")
+    }
+}
+
+private struct DriverStandingRow: View {
+    let item: DriverStanding
+
+    var body: some View {
+        HStack(spacing: 10) {
+            StandingPosition(value: item.position)
+            DriverPhotoView(
+                urlString: nil, code: item.Driver.code ?? "",
+                teamName: item.Constructors.first?.name ?? "", size: 54,
+                nationality: item.Driver.nationality
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.Driver.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1)
+                Text(item.Constructors.first?.chineseName ?? "—")
+                    .font(.subheadline).foregroundStyle(Color.pitGrey).lineLimit(1)
+            }
+            Spacer(minLength: 3)
+            StandingStats(wins: item.wins, points: item.points)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+    }
+}
+
+private struct ConstructorStandingRow: View {
+    let item: ConstructorStanding
+    let drivers: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            StandingPosition(value: item.position)
+            TeamLogoView(teamName: item.Constructor.name, size: 54)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.Constructor.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1)
+                Text(drivers).font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
+            }
+            Spacer(minLength: 3)
+            StandingStats(wins: item.wins, points: item.points)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+    }
+}
+
+private struct StandingStats: View {
+    let wins: String
+    let points: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(wins).frame(width: 48)
+            Text(points).frame(width: 64)
+        }
+        .font(.title3).monospacedDigit().foregroundStyle(Color.timingWhite)
+    }
+}
+
+private struct StandingPosition: View {
+    let value: String
+
+    var body: some View {
+        Text(value).font(.system(size: 22, weight: .regular, design: .rounded))
+            .monospacedDigit().foregroundStyle((Int(value) ?? 99) <= 3 ? Color.timingWhite : Color.pitGrey)
+            .frame(width: 28)
     }
 }

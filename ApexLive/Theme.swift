@@ -28,7 +28,7 @@ enum TeamColors {
             ("mclaren", "F47600"), ("ferrari", "ED1131"),
             ("red bull", "4781D7"), ("mercedes", "00D7B6"),
             ("aston martin", "229971"), ("alpine", "00A1E8"),
-            ("williams", "1868DB"), ("racing bulls", "6C98FF"),
+            ("williams", "1868DB"), ("racing bulls", "6C98FF"), ("rb f1", "6C98FF"),
             ("haas", "9C9FA2"), ("audi", "F2003C"), ("cadillac", "C7A56A")
         ]
         return Color(hex: colors.first(where: { key.contains($0.0) })?.1 ?? "8B929E")
@@ -73,16 +73,9 @@ struct DriverAvatar: View {
     var body: some View {
         ZStack {
             Circle().fill(TeamColors.color(for: driver.teamName).opacity(0.16))
-            AsyncImage(url: URL(string: driver.headshotURL ?? "")) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFit()
-                default:
-                    Text(driver.nameAcronym.prefix(1))
-                        .font(.system(size: size * 0.38, weight: .heavy, design: .rounded))
-                        .foregroundStyle(TeamColors.color(for: driver.teamName))
-                }
-            }
+            BundledDriverImage(
+                code: driver.nameAcronym, urlString: driver.headshotURL, teamName: driver.teamName
+            )
             .clipShape(Circle())
         }
         .frame(width: size, height: size)

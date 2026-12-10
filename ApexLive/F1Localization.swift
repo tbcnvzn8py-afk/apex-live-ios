@@ -20,8 +20,8 @@ enum F1Localization {
     static func team(_ name: String) -> String {
         let key = name.lowercased()
         if key.contains("mclaren") { return "迈凯伦" }
-        if key.contains("red bull racing") { return "红牛车队" }
-        if key.contains("racing bulls") { return "红牛二队" }
+        if key.contains("red bull racing") || key == "red bull" { return "红牛车队" }
+        if key.contains("racing bulls") || key.contains("rb f1") { return "红牛二队" }
         if key.contains("ferrari") { return "法拉利" }
         if key.contains("mercedes") { return "梅赛德斯" }
         if key.contains("aston martin") { return "阿斯顿·马丁" }
@@ -52,6 +52,18 @@ enum F1Localization {
             ("bahrain", "巴林国际赛车场"), ("jeddah", "吉达滨海赛道"), ("imola", "伊莫拉赛道")
         ]
         return names.first(where: { key.contains($0.0) })?.1 ?? name
+    }
+
+    static func nationalityFlag(_ nationality: String?) -> String? {
+        guard let nationality else { return nil }
+        let flags = [
+            "Italian": "🇮🇹", "Dutch": "🇳🇱", "British": "🇬🇧", "German": "🇩🇪",
+            "Spanish": "🇪🇸", "Monegasque": "🇲🇨", "Mexican": "🇲🇽", "Australian": "🇦🇺",
+            "French": "🇫🇷", "Finnish": "🇫🇮", "Japanese": "🇯🇵", "Brazilian": "🇧🇷",
+            "Canadian": "🇨🇦", "Austrian": "🇦🇹", "Thai": "🇹🇭", "Danish": "🇩🇰",
+            "Chinese": "🇨🇳", "American": "🇺🇸", "Argentine": "🇦🇷", "New Zealander": "🇳🇿"
+        ]
+        return flags[nationality]
     }
 
     static func raceControlSummary(_ message: String) -> String {
