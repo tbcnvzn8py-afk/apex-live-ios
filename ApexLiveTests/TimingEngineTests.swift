@@ -2,7 +2,7 @@ import XCTest
 @testable import ApexLive
 
 final class TimingEngineTests: XCTestCase {
-    private func driver(_ number: Int, acronym: String) -> OpenF1Driver {
+    private func driver(_ number: Int, _ acronym: String) -> OpenF1Driver {
         OpenF1Driver(
             sessionKey: 1, driverNumber: number, broadcastName: acronym,
             fullName: "Driver \(acronym)", nameAcronym: acronym,
