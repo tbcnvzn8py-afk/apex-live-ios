@@ -24,7 +24,7 @@ private struct RaceResultRow: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            ResultPosition(value: result.positionText)
+            ResultPosition(value: result.displayPosition)
             DriverPhotoView(
                 urlString: nil, code: result.Driver.code ?? "", teamName: result.Constructor.name,
                 size: 42, nationality: result.Driver.nationality

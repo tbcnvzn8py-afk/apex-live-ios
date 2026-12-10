@@ -40,6 +40,7 @@ struct Race: Identifiable, Codable, Hashable {
     var id: String { "\(season)-\(round)" }
     var startDate: Date? { Date.fromRace(date: date, time: time) }
     var estimatedEndDate: Date? { startDate?.addingTimeInterval(3 * 3600) }
+    var hasSprint: Bool { Sprint != nil || SprintQualifying != nil }
     func isFinished(at date: Date = Date()) -> Bool {
         (estimatedEndDate ?? .distantFuture) < date
     }

@@ -11,7 +11,7 @@ struct LiveView: View {
 
     private var matchingRace: Race? {
         guard let weekend = model.currentWeekend else { return nil }
-        return seasonModel.races.first { $0.Circuit.circuitName == weekend.circuitName }
+        return RaceMatching.race(for: weekend, in: seasonModel.races)
     }
 
     private var visibleRows: [LeaderboardEntry] {
@@ -49,7 +49,10 @@ struct LiveView: View {
                     if page == 0 {
                         leaderboard
                     } else if page == 1 {
-                        RaceControlList(messages: model.messages, drivers: model.rows.map(\.driver))
+                        RaceControlList(
+                            messages: model.messages, drivers: model.rows.map(\.driver),
+                            sessions: model.currentWeekend?.sessions ?? []
+                        )
                     } else {
                         WeekendResultsView(race: matchingRace, sessions: model.currentWeekend?.sessions ?? [])
                     }

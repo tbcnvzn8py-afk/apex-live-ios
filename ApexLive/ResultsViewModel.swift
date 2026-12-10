@@ -19,18 +19,23 @@ final class ResultsViewModel: ObservableObject {
         let prefix = "\(race.season)/\(race.round)"
         async let raceData: RaceResultsResponse? = try? await client.jolpica("\(prefix)/results.json")
         async let qualifyingData: QualifyingResultsResponse? = try? await client.jolpica("\(prefix)/qualifying.json")
-        async let sprintData: SprintResultsResponse? = try? await client.jolpica("\(prefix)/sprint.json")
+        async let sprintData: SprintResultsResponse? = loadSprint(race: race)
         let (raceResult, qualifyingResult, sprintResult) = await (raceData, qualifyingData, sprintData)
 
         raceResults = raceResult?.MRData.RaceTable.Races.first?.Results ?? []
         qualifyingResults = qualifyingResult?.MRData.RaceTable.Races.first?.QualifyingResults ?? []
         sprintResults = sprintResult?.MRData.RaceTable.Races.first?.SprintResults ?? []
-        loadedRaceID = race.id
+        loadedRaceID = raceResult == nil && qualifyingResult == nil && sprintResult == nil ? nil : race.id
 
         if raceResult == nil && qualifyingResult == nil && sprintResult == nil {
             errorMessage = "比赛结果暂时无法加载，请稍后重试。"
         } else if raceResult == nil || qualifyingResult == nil {
             errorMessage = "部分结果尚未发布或暂时无法加载。"
         }
+    }
+
+    private func loadSprint(race: Race) async -> SprintResultsResponse? {
+        guard race.hasSprint else { return nil }
+        return try? await client.jolpica("\(race.season)/\(race.round)/sprint.json")
     }
 }

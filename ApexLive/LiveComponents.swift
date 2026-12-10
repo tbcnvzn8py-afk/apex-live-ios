@@ -95,12 +95,19 @@ struct TyreBadge: View {
 struct RaceControlList: View {
     let messages: [RaceControlMessage]
     let drivers: [OpenF1Driver]
+    let sessions: [OpenF1Session]
 
     var body: some View {
         if messages.isEmpty {
-            EmptyState(title: "暂无赛会消息", message: "黄旗、红旗、处罚和安全车通知会显示在这里。")
+            EmptyState(title: "暂无赛会消息", message: "这个比赛周暂无赛会记录，或上游尚未提供历史消息。")
         } else {
             LazyVStack(spacing: 0) {
+                HStack {
+                    Text("整个比赛周 · \(messages.count) 条")
+                    Spacer()
+                }
+                .font(.caption).foregroundStyle(Color.pitGrey)
+                .padding(.horizontal, 16).padding(.vertical, 10)
                 ForEach(messages) { item in
                     HStack(alignment: .top, spacing: 12) {
                         Text(item.date.formatted(date: .omitted, time: .shortened))
@@ -110,6 +117,9 @@ struct RaceControlList: View {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(item.chineseSummary).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
+                                if let session = sessions.first(where: { $0.sessionKey == item.sessionKey }) {
+                                    Text(session.localizedName).font(.caption2).foregroundStyle(Color.redline)
+                                }
                                 if let lap = item.lapNumber { Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey) }
                             }
                             Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)

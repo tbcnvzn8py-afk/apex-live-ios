@@ -29,7 +29,11 @@ struct APIClient {
     }
 
     func openF1<T: Decodable>(_ endpoint: String, query: [URLQueryItem]) async throws -> [T] {
-        try await fetch(base: "https://api.openf1.org/v1/", path: endpoint, query: query)
+        do {
+            return try await fetch(base: "https://api.openf1.org/v1/", path: endpoint, query: query)
+        } catch APIError.http(let code) where code == 404 {
+            return []
+        }
     }
 
     func jolpica<T: Decodable>(_ endpoint: String) async throws -> T {

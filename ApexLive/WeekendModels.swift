@@ -14,6 +14,7 @@ struct RaceWeekend: Identifiable, Hashable {
         if let name = meeting?.meetingName { return F1Localization.grandPrix(name) }
         return (sessions.first?.countryChinese ?? "F1") + "大奖赛"
     }
+    var year: Int { sessions.first?.year ?? 0 }
     var circuitName: String { meeting?.circuitShortName ?? sessions.first?.circuitShortName ?? "" }
     var circuitChineseName: String { F1Localization.circuit(circuitName) }
     var dateStart: Date { sessions.map(\.dateStart).min() ?? .distantPast }
@@ -48,7 +49,7 @@ struct FastestLap: Codable, Hashable {
 struct RaceResult: Identifiable, Codable, Hashable {
     let number: String?
     let position: String
-    let positionText: String
+    let positionText: String?
     let points: String
     let Driver: SeasonDriver
     let Constructor: Constructor
@@ -59,6 +60,7 @@ struct RaceResult: Identifiable, Codable, Hashable {
     let FastestLap: FastestLap?
 
     var id: String { Driver.driverId }
+    var displayPosition: String { positionText ?? position }
     var resultText: String { Time?.time ?? F1Localization.resultStatus(status) }
 }
 

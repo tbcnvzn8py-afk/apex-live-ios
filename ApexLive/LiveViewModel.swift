@@ -143,24 +143,18 @@ final class LiveViewModel: ObservableObject {
             async let intervalData: [IntervalUpdate] = client.openF1("intervals", query: OpenF1Query.since("date", intervalStart, sessionKey: key))
             async let lapData: [LapUpdate] = client.openF1("laps", query: OpenF1Query.since("date_start", lapStart, sessionKey: key))
             async let stintData: [Stint] = client.openF1("stints", query: OpenF1Query.session(key))
-            async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: OpenF1Query.session(key))
+            async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
             async let weatherData: [WeatherSample]? = try? await client.openF1("weather", query: OpenF1Query.session(key))
             async let meetingData: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
 
-            let (drivers, positions, newIntervals, newLaps, stints) = try await (driverData, positionData, intervalData, lapData, stintData)
             let controls = await controlData
             let weatherSamples = await weatherData
             let meetingResults = await meetingData
             guard session?.sessionKey == key else { return }
 
-            mergeIntervals(newIntervals)
-            mergeLaps(newLaps)
-            rows = TimingEngine.build(
-                drivers: drivers, positions: positions,
-                intervals: Array(intervalCache.values), laps: Array(lapCache.values), stints: stints
-            )
             if let controls {
-                messages = Array(controls.sorted { $0.date > $1.date }.prefix(80))
+                messages = controls.sorted { $0.date > $1.date }
+                if lastUpdated == nil { lastUpdated = Date() }
             }
             if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
                 weather = latestWeather
@@ -172,6 +166,14 @@ final class LiveViewModel: ObservableObject {
                 }
                 rebuildWeekends()
             }
+
+            let (drivers, positions, newIntervals, newLaps, stints) = try await (driverData, positionData, intervalData, lapData, stintData)
+            mergeIntervals(newIntervals)
+            mergeLaps(newLaps)
+            rows = TimingEngine.build(
+                drivers: drivers, positions: positions,
+                intervals: Array(intervalCache.values), laps: Array(lapCache.values), stints: stints
+            )
             lastUpdated = Date()
             lastDataDate = [positions.map(\.date).max(), lastIntervalDate, lastLapDate]
                 .compactMap { $0 }.max()
@@ -180,7 +182,8 @@ final class LiveViewModel: ObservableObject {
             await persistSnapshot()
         } catch {
             guard session?.sessionKey == key else { return }
-            errorMessage = rows.isEmpty ? error.localizedDescription : "更新失败，继续显示上次成功数据。\(error.localizedDescription)"
+            await persistSnapshot()
+            errorMessage = rows.isEmpty ? "计时数据暂不可用；已加载的比赛周消息仍可查看。" : "更新失败，继续显示上次成功数据。\(error.localizedDescription)"
         }
     }
 

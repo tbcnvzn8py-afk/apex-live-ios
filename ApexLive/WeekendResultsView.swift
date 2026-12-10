@@ -7,20 +7,29 @@ struct WeekendResultsView: View {
     @State private var selection = 0
     @State private var showSchedule = false
 
+    private var hasSprint: Bool {
+        race?.hasSprint == true || sessions.contains { $0.sessionName == "Sprint" }
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             if let race {
                 Picker("结果类型", selection: $selection) {
                     Text("正赛").tag(0)
                     Text("排位赛").tag(1)
-                    Text("冲刺赛").tag(2)
+                    if hasSprint { Text("冲刺赛").tag(2) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
 
                 if let error = model.errorMessage {
-                    Text(error).font(.caption).foregroundStyle(Color.pitGrey)
-                        .padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Text(error).font(.caption).foregroundStyle(Color.pitGrey)
+                        Spacer()
+                        Button("重试") { Task { await model.load(race: race, force: true) } }
+                            .font(.caption.weight(.bold))
+                    }
+                    .padding(.horizontal, 16)
                 }
 
                 if model.isLoading && model.raceResults.isEmpty && model.qualifyingResults.isEmpty {

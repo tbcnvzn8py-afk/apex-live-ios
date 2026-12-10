@@ -154,6 +154,7 @@ struct Stint: Codable, Hashable {
 }
 
 struct RaceControlMessage: Identifiable, Codable, Hashable {
+    let sessionKey: Int?
     let date: Date
     let driverNumber: Int?
     let lapNumber: Int?
@@ -161,7 +162,7 @@ struct RaceControlMessage: Identifiable, Codable, Hashable {
     let flag: String?
     let scope: String?
     let message: String
-    var id: String { "\(date.timeIntervalSince1970)-\(driverNumber ?? 0)-\(message)" }
+    var id: String { "\(sessionKey ?? 0)-\(date.timeIntervalSince1970)-\(driverNumber ?? 0)-\(message)" }
     var chineseSummary: String { F1Localization.raceControlSummary(message) }
 }
 
