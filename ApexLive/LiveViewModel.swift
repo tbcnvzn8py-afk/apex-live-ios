@@ -4,6 +4,7 @@ import Foundation
 final class LiveViewModel: ObservableObject {
     @Published private(set) var sessions: [OpenF1Session] = []
     @Published private(set) var session: OpenF1Session?
+    @Published private(set) var meeting: OpenF1Meeting?
     @Published private(set) var rows: [LeaderboardEntry] = []
     @Published private(set) var messages: [RaceControlMessage] = []
     @Published private(set) var weather: WeatherSample?
@@ -27,6 +28,14 @@ final class LiveViewModel: ObservableObject {
         }
     }
 
+    @Published var liveActivityEnabled: Bool {
+        didSet {
+            defaults.set(liveActivityEnabled, forKey: "live.activityEnabled")
+            Task { await syncLiveActivity() }
+        }
+    }
+    @Published private(set) var liveActivityStatus: String?
+
     private let client = APIClient()
     private let defaults: UserDefaults
     private let cacheStore: LiveCacheStore
@@ -45,6 +54,7 @@ final class LiveViewModel: ObservableObject {
         let savedInterval = defaults.integer(forKey: "live.refreshInterval")
         liveRefreshInterval = [5, 10, 20].contains(savedInterval) ? savedInterval : 10
         favoriteNumbers = Set(defaults.array(forKey: "live.favoriteDrivers") as? [Int] ?? [])
+        liveActivityEnabled = defaults.object(forKey: "live.activityEnabled") as? Bool ?? false
     }
 
     func start() async {
@@ -53,7 +63,10 @@ final class LiveViewModel: ObservableObject {
         isLoading = rows.isEmpty
         defer { isLoading = false }
 
-        if let snapshot = await cacheStore.load() { restore(snapshot) }
+        if let snapshot = await cacheStore.load() {
+            restore(snapshot)
+            await syncLiveActivity()
+        }
         do {
             async let latest: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "session_key", value: "latest")])
             async let season: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
@@ -116,10 +129,12 @@ final class LiveViewModel: ObservableObject {
             async let stintData: [Stint] = client.openF1("stints", query: OpenF1Query.session(key))
             async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: OpenF1Query.session(key))
             async let weatherData: [WeatherSample]? = try? await client.openF1("weather", query: OpenF1Query.session(key))
+            async let meetingData: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
 
             let (drivers, positions, newIntervals, newLaps, stints) = try await (driverData, positionData, intervalData, lapData, stintData)
             let controls = await controlData
             let weatherSamples = await weatherData
+            let meetings = await meetingData
             guard session?.sessionKey == key else { return }
 
             mergeIntervals(newIntervals)
@@ -134,10 +149,12 @@ final class LiveViewModel: ObservableObject {
             if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
                 weather = latestWeather
             }
+            if let latestMeeting = meetings?.first { meeting = latestMeeting }
             lastUpdated = Date()
             lastDataDate = [positions.map(\.date).max(), lastIntervalDate, lastLapDate]
                 .compactMap { $0 }.max()
             errorMessage = nil
+            await syncLiveActivity()
             await persistSnapshot()
         } catch {
             guard session?.sessionKey == key else { return }
@@ -179,6 +196,7 @@ final class LiveViewModel: ObservableObject {
     }
 
     private func clearContent() {
+        meeting = nil
         rows = []
         messages = []
         weather = nil
@@ -196,6 +214,7 @@ final class LiveViewModel: ObservableObject {
 
     private func restore(_ snapshot: LiveSnapshot) {
         session = snapshot.session
+        meeting = snapshot.meeting
         sessions = snapshot.sessions
         rows = snapshot.rows
         messages = snapshot.messages
@@ -208,10 +227,27 @@ final class LiveViewModel: ObservableObject {
         lastLapDate = lapCache.values.compactMap(\.dateStart).max()
     }
 
+    private func syncLiveActivity() async {
+        guard #available(iOS 16.1, *) else {
+            liveActivityStatus = "锁屏实时活动需要 iOS 16.1 或更高版本。"
+            return
+        }
+        guard liveActivityEnabled else {
+            await LiveActivityController.stop()
+            liveActivityStatus = nil
+            return
+        }
+        guard let session, !rows.isEmpty else {
+            liveActivityStatus = "有计时数据后将自动开启实时活动。"
+            return
+        }
+        liveActivityStatus = await LiveActivityController.sync(session: session, rows: rows)
+    }
+
     private func persistSnapshot() async {
         guard let session, let lastUpdated else { return }
         let snapshot = LiveSnapshot(
-            session: session, sessions: sessions, rows: rows, messages: messages,
+            session: session, sessions: sessions, meeting: meeting, rows: rows, messages: messages,
             weather: weather, intervals: Array(intervalCache.values), laps: Array(lapCache.values),
             lastUpdated: lastUpdated, lastDataDate: lastDataDate
         )

@@ -53,6 +53,8 @@ enum TimingEngine {
                 || driver.displayName.lowercased().contains(term)
                 || driver.nameAcronym.lowercased().contains(term)
                 || driver.teamName.lowercased().contains(term)
+                || driver.chineseName.contains(term)
+                || driver.teamChineseName.contains(term)
                 || String(driver.driverNumber).contains(term)
         }
     }
@@ -118,7 +120,15 @@ enum TimingFormat {
     }
 
     static func shortDate(_ date: Date) -> String {
-        date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(Locale(identifier: "zh_CN")))
+    }
+
+    static func day(_ date: Date?) -> String {
+        date?.formatted(.dateTime.day().locale(Locale(identifier: "zh_CN"))) ?? "--"
+    }
+
+    static func month(_ date: Date?) -> String {
+        date?.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "zh_CN"))) ?? "待定"
     }
 
     static func countdown(to date: Date?, from now: Date) -> String {
@@ -134,6 +144,6 @@ enum TimingFormat {
 
     static func fullDate(_ date: Date?) -> String {
         guard let date else { return "时间待定" }
-        return date.formatted(.dateTime.year().month().day().weekday(.wide).hour().minute())
+        return date.formatted(.dateTime.year().month().day().weekday(.wide).hour().minute().locale(Locale(identifier: "zh_CN")))
     }
 }

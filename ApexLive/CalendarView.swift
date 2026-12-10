@@ -55,7 +55,7 @@ struct NextRaceCard: View {
                     Text("第 \(race.round) 轮").font(.caption).foregroundStyle(Color.pitGrey)
                 }
                 Text(race.chineseName).font(.system(size: 30, weight: .black, design: .rounded))
-                Text(race.Circuit.circuitName).font(.subheadline).foregroundStyle(Color.pitGrey)
+                Text(race.Circuit.chineseName).font(.subheadline).foregroundStyle(Color.pitGrey)
                 Text(TimingFormat.countdown(to: race.startDate, from: context.date))
                     .font(.system(size: 23, weight: .heavy, design: .rounded)).monospacedDigit()
                 Divider().overlay(Color.white.opacity(0.12))
@@ -69,7 +69,12 @@ struct NextRaceCard: View {
         .background {
             ZStack {
                 Color.rubber
-                ApexTrackLines().stroke(Color.redline.opacity(0.5), lineWidth: 2).padding(.leading, 140)
+                HStack {
+                    Spacer()
+                    TrackMapView(circuitName: race.Circuit.circuitName)
+                        .frame(width: 190, height: 135)
+                        .blendMode(.screen).opacity(0.30)
+                }.padding(.leading, 140)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -90,16 +95,16 @@ struct RaceRow: View {
             } label: {
                 HStack(spacing: 12) {
                     VStack(spacing: 2) {
-                        Text(race.startDate?.formatted(.dateTime.day()) ?? "--")
+                        Text(TimingFormat.day(race.startDate))
                             .font(.system(size: 25, weight: .black, design: .rounded))
-                        Text(race.startDate?.formatted(.dateTime.month(.abbreviated)) ?? "待定")
+                        Text(TimingFormat.month(race.startDate))
                             .font(.caption2).foregroundStyle(Color.pitGrey)
                     }
                     .frame(width: 44)
                     Rectangle().fill(isNext ? Color.redline : Color.white.opacity(0.15)).frame(width: 3, height: 44)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(race.chineseName).font(.headline).foregroundStyle(Color.timingWhite)
-                        Text("\(race.Circuit.Location.locality) · \(race.Circuit.circuitName)")
+                        Text("\(race.Circuit.Location.locality) · \(race.Circuit.chineseName)")
                             .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
                     }
                     Spacer()
@@ -116,6 +121,11 @@ struct RaceRow: View {
 
             if expanded {
                 VStack(spacing: 0) {
+                    TrackMapView(circuitName: race.Circuit.circuitName)
+                        .frame(height: 150).padding(.horizontal, 24).padding(.top, 14)
+                    Text(race.Circuit.chineseName)
+                        .font(.subheadline.weight(.semibold)).padding(.bottom, 10)
+                    Divider().overlay(Color.white.opacity(0.08))
                     ForEach(race.sessions.indices, id: \.self) { index in
                         let item = race.sessions[index]
                         HStack {

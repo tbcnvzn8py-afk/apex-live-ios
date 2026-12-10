@@ -21,7 +21,7 @@ struct LiveView: View {
                 LazyVStack(spacing: 0, pinnedViews: []) {
                     if let session = model.session {
                         SessionHeader(
-                            session: session, sessions: model.sessions,
+                            session: session, sessions: model.sessions, meeting: model.meeting,
                             weather: model.weather, onSelect: model.select
                         )
                         .padding(.horizontal, 16).padding(.top, 8)
@@ -144,6 +144,7 @@ struct LiveView: View {
 struct SessionHeader: View {
     let session: OpenF1Session
     let sessions: [OpenF1Session]
+    let meeting: OpenF1Meeting?
     let weather: WeatherSample?
     let onSelect: (OpenF1Session) -> Void
 
@@ -153,7 +154,7 @@ struct SessionHeader: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.countryChinese)
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.pitGrey)
-                    Text(session.circuitShortName)
+                    Text(session.circuitChineseName)
                         .font(.headline).foregroundStyle(Color.timingWhite)
                 }
                 Spacer()
@@ -196,8 +197,13 @@ struct SessionHeader: View {
         .background {
             ZStack {
                 Color.rubber
-                ApexTrackLines().stroke(Color.redline.opacity(0.40), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .padding(.leading, 150)
+                HStack {
+                    Spacer()
+                    TrackMapView(circuitName: session.circuitShortName, remoteURL: meeting?.circuitImage)
+                        .frame(width: 185, height: 125)
+                        .blendMode(.screen).opacity(0.34)
+                }
+                .padding(.leading, 150)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))

@@ -20,6 +20,7 @@ struct Circuit: Codable, Hashable {
     enum CodingKeys: String, CodingKey {
         case circuitId, circuitName, Location
     }
+    var chineseName: String { F1Localization.circuit(circuitName) }
 }
 
 struct Race: Identifiable, Codable, Hashable {
@@ -46,7 +47,7 @@ struct Race: Identifiable, Codable, Hashable {
             "catalunya": "西班牙大奖赛", "red_bull_ring": "奥地利大奖赛", "silverstone": "英国大奖赛",
             "spa": "比利时大奖赛", "hungaroring": "匈牙利大奖赛", "zandvoort": "荷兰大奖赛",
             "monza": "意大利大奖赛", "madring": "马德里大奖赛", "madrid": "马德里大奖赛",
-            "baku": "阿塞拜疆大奖赛", "marina_bay": "新加坡大奖赛", "americas": "美国大奖赛",
+            "baku": "阿塞拜疆大奖赛", "sepang": "马来西亚大奖赛", "marina_bay": "新加坡大奖赛", "americas": "美国大奖赛",
             "rodriguez": "墨西哥大奖赛", "interlagos": "圣保罗大奖赛", "vegas": "拉斯维加斯大奖赛",
             "losail": "卡塔尔大奖赛", "yas_marina": "阿布扎比大奖赛"
         ]
@@ -70,12 +71,14 @@ struct SeasonDriver: Codable, Hashable {
     let nationality: String
 
     var fullName: String { "\(givenName) \(familyName)" }
+    var chineseName: String { F1Localization.driver(code) ?? fullName }
 }
 
 struct Constructor: Codable, Hashable {
     let constructorId: String
     let name: String
     let nationality: String
+    var chineseName: String { F1Localization.team(name) }
 }
 
 struct DriverStanding: Identifiable, Codable, Hashable {

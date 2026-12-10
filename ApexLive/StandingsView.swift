@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StandingsView: View {
     @EnvironmentObject private var model: SeasonViewModel
+    @EnvironmentObject private var liveModel: LiveViewModel
     @State private var selection = 0
 
     var body: some View {
@@ -50,12 +51,17 @@ struct StandingsView: View {
                 ForEach(model.drivers) { item in
                     HStack(spacing: 12) {
                         StandingPosition(value: item.position)
+                        let teamName = item.Constructors.first?.name ?? ""
+                        DriverPhotoView(
+                            urlString: liveModel.rows.first(where: { $0.driver.nameAcronym == item.Driver.code })?.driver.headshotURL,
+                            code: item.Driver.code ?? "—", teamName: teamName, size: 42
+                        )
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.Driver.fullName).font(.headline).foregroundStyle(Color.timingWhite)
+                            Text(item.Driver.chineseName).font(.headline).foregroundStyle(Color.timingWhite)
                             HStack(spacing: 6) {
                                 if let code = item.Driver.code { Text(code).font(.caption.weight(.bold)).foregroundStyle(Color.redline) }
                                 if let number = item.Driver.permanentNumber { Text("#\(number)") }
-                                Text(item.Constructors.first?.name ?? "—")
+                                Text(item.Constructors.first?.chineseName ?? "—")
                             }
                             .font(.caption).foregroundStyle(Color.pitGrey)
                         }
@@ -80,9 +86,9 @@ struct StandingsView: View {
                 ForEach(model.constructors) { item in
                     HStack(spacing: 12) {
                         StandingPosition(value: item.position)
-                        Rectangle().fill(TeamColors.color(for: item.Constructor.name)).frame(width: 4, height: 38)
+                        TeamLogoView(teamName: item.Constructor.name, size: 42)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.Constructor.name).font(.headline).foregroundStyle(Color.timingWhite)
+                            Text(item.Constructor.chineseName).font(.headline).foregroundStyle(Color.timingWhite)
                             Text(item.Constructor.nationality).font(.caption).foregroundStyle(Color.pitGrey)
                         }
                         Spacer()

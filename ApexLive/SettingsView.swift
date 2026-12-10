@@ -24,6 +24,20 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("锁屏与灵动岛") {
+                    if #available(iOS 16.1, *) {
+                        Toggle("显示实时活动", isOn: $model.liveActivityEnabled)
+                        if let status = model.liveActivityStatus {
+                            Text(status).font(.caption).foregroundStyle(Color.pitGrey)
+                        }
+                        Text("显示当前场次前五名、差距和轮胎。排名随 App 数据更新；iOS 后台可能暂停刷新，本版本不使用远程推送。")
+                            .font(.caption).foregroundStyle(Color.pitGrey)
+                    } else {
+                        Text("实时活动需要 iOS 16.1 或更高版本。")
+                            .font(.caption).foregroundStyle(Color.pitGrey)
+                    }
+                }
+
                 Section("离线数据") {
                     Text("每次成功更新后自动保存最近场次。断网时仍可查看排名、圈速和赛会消息。")
                         .font(.caption).foregroundStyle(Color.pitGrey)
@@ -47,7 +61,8 @@ struct SettingsView: View {
                     Link(destination: URL(string: "https://api.jolpi.ca/")!) {
                         LabeledContent("Jolpica", value: "赛程与积分")
                     }
-                    Text("非 Formula 1 官方产品。接口延迟、维修区或退赛状态可能导致部分字段为空；非比赛时间显示最近一场数据，并明确标记已结束。")
+                    LabeledContent("图片", value: "Formula 1 官方媒体")
+                    Text("车手照片、车队标志及赛道图来自 Formula 1 官方媒体链接；赛道链接由 OpenF1 会议数据提供。非 Formula 1 官方产品。接口延迟、维修区或退赛状态可能导致部分字段为空；非比赛时间显示最近一场数据，并明确标记已结束。")
                         .font(.caption).foregroundStyle(Color.pitGrey)
                 }
 

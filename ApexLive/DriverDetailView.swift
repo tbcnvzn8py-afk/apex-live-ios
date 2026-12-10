@@ -10,15 +10,16 @@ struct DriverDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    HStack(spacing: 18) {
-                        DriverAvatar(driver: entry.driver, size: 92)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(entry.driver.displayName).font(.title2.weight(.bold))
-                            Text(entry.driver.teamName).foregroundStyle(Color.pitGrey)
+                    HStack(spacing: 16) {
+                        DriverPortrait(driver: entry.driver)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(entry.driver.chineseName).font(.title3.weight(.bold))
+                            Text(entry.driver.displayName).font(.caption).foregroundStyle(Color.pitGrey)
+                            Text(entry.driver.teamChineseName).font(.subheadline.weight(.semibold))
                             Text("#\(entry.driver.driverNumber) · \(entry.driver.nameAcronym)")
                                 .font(.subheadline.monospacedDigit()).foregroundStyle(Color(hex: entry.teamColor))
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                     }
 
                     HStack(spacing: 12) {

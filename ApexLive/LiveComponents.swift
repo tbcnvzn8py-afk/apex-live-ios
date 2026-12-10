@@ -32,7 +32,7 @@ struct LeaderboardRow: View {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.redline)
                         }
                     }
-                    Text(entry.driver.teamName)
+                    Text("\(entry.driver.chineseName) · \(entry.driver.teamChineseName)")
                         .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
                 }
                 Spacer(minLength: 5)
@@ -65,7 +65,7 @@ struct LeaderboardRow: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.displayName)，\(entry.driver.teamName)，\(TimingFormat.gap(entry.gapToLeader, position: entry.position))，\(TimingFormat.compound(entry.stint?.compound))")
+        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，\(TimingFormat.gap(entry.gapToLeader, position: entry.position))，\(TimingFormat.compound(entry.stint?.compound))")
         .accessibilityHint("双击查看圈速、轮胎和进站详情")
     }
 }
@@ -109,14 +109,14 @@ struct RaceControlList: View {
                         Rectangle().fill(flagColor(item.flag)).frame(width: 3)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(item.category).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
+                                Text(item.chineseSummary).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
                                 if let lap = item.lapNumber { Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey) }
                             }
                             Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)
                                 .fixedSize(horizontal: false, vertical: true)
                             if let number = item.driverNumber,
                                let driver = drivers.first(where: { $0.driverNumber == number }) {
-                                Text("#\(number) \(driver.fullName)").font(.caption).foregroundStyle(Color.pitGrey)
+                                Text("#\(number) \(driver.chineseName) · \(driver.teamChineseName)").font(.caption).foregroundStyle(Color.pitGrey)
                             }
                         }
                     }

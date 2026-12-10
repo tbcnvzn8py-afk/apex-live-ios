@@ -37,7 +37,9 @@ jobs:
           set -euo pipefail
           APP="$GITHUB_WORKSPACE/build/DerivedData/Build/Products/Release-iphoneos/ApexLive.app"
           test -x "$APP/ApexLive"
+          test -x "$APP/PlugIns/ApexLiveActivity.appex/ApexLiveActivity"
           plutil -lint "$APP/Info.plist"
+          plutil -lint "$APP/PlugIns/ApexLiveActivity.appex/Info.plist"
           test -f "$APP/AppIcon60x60@2x.png" || test -f "$APP/Assets.car"
           mkdir -p build/package/Payload
           cp -R "$APP" build/package/Payload/

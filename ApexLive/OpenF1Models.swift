@@ -35,12 +35,34 @@ struct OpenF1Session: Identifiable, Codable, Hashable {
             "Brazil": "巴西", "Qatar": "卡塔尔", "United Arab Emirates": "阿联酋"]
         return names[countryName] ?? countryName
     }
+    var circuitChineseName: String { F1Localization.circuit(circuitShortName) }
     func isLive(at date: Date = Date()) -> Bool {
         date >= dateStart && date <= dateEnd
     }
     func status(at date: Date = Date()) -> String {
         if date < dateStart { return "即将开始" }
         return isLive(at: date) ? "LIVE 直播中" : "已结束"
+    }
+}
+
+struct OpenF1Meeting: Identifiable, Codable, Hashable {
+    let meetingKey: Int
+    let meetingName: String
+    let meetingOfficialName: String?
+    let countryCode: String?
+    let countryName: String?
+    let countryFlag: String?
+    let circuitKey: Int
+    let circuitShortName: String
+    let circuitType: String?
+    let circuitInfoURL: String?
+    let circuitImage: String?
+
+    var id: Int { meetingKey }
+    enum CodingKeys: String, CodingKey {
+        case meetingKey, meetingName, meetingOfficialName, countryCode, countryName
+        case countryFlag, circuitKey, circuitShortName, circuitType, circuitImage
+        case circuitInfoURL = "circuitInfoUrl"
     }
 }
 
@@ -67,6 +89,8 @@ struct OpenF1Driver: Identifiable, Codable, Hashable {
         guard let firstName, let lastName else { return fullName }
         return "\(firstName) \(lastName.capitalized)"
     }
+    var chineseName: String { F1Localization.driver(nameAcronym) ?? displayName }
+    var teamChineseName: String { F1Localization.team(teamName) }
 }
 
 struct PositionUpdate: Codable, Hashable {
@@ -138,6 +162,7 @@ struct RaceControlMessage: Identifiable, Codable, Hashable {
     let scope: String?
     let message: String
     var id: String { "\(date.timeIntervalSince1970)-\(driverNumber ?? 0)-\(message)" }
+    var chineseSummary: String { F1Localization.raceControlSummary(message) }
 }
 
 struct WeatherSample: Codable, Hashable {
