@@ -31,11 +31,12 @@ jobs:
       - name: Verify layouts and capture screenshots
         run: |
           set -euo pipefail
-          mkdir -p build/screenshots
+          mkdir -p build/screenshots /tmp/apex-live-screenshots
+          rm -f /tmp/apex-live-screenshots/*.png
           xcodebuild build-for-testing -project ApexLive.xcodeproj -scheme ApexLiveScreenshots -configuration Debug -derivedDataPath build/UIDerivedData -destination "platform=iOS Simulator,id=$UDID" CODE_SIGNING_ALLOWED=NO
           for test in testRaceResultsLayout testTimingGapsLayout testChineseRaceControlLayout testCalendarLayout testStandingsLayout; do
             xcodebuild test-without-building -project ApexLive.xcodeproj -scheme ApexLiveScreenshots -configuration Debug -derivedDataPath build/UIDerivedData -destination "platform=iOS Simulator,id=$UDID" -only-testing:ApexLiveUITests/ApexLiveUITests/$test -test-timeouts-enabled YES -default-test-execution-time-allowance 300 CODE_SIGNING_ALLOWED=NO
-            xcrun simctl io booted screenshot "build/screenshots/$test.png"
+            cp "/tmp/apex-live-screenshots/$test.png" "build/screenshots/$test.png"
           done
 
       - name: Build native iOS release without signing
