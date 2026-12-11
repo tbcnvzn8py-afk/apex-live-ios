@@ -16,6 +16,18 @@ final class SeasonViewModel: ObservableObject {
         races.first { ($0.estimatedEndDate ?? .distantPast) > Date() }
     }
 
+    #if DEBUG
+    static func mock() -> SeasonViewModel {
+        let model = SeasonViewModel()
+        model.races = UITestData.races
+        model.drivers = UITestData.driverStandings
+        model.constructors = UITestData.constructorStandings
+        model.season = "2026"
+        model.hasLoaded = true
+        return model
+    }
+    #endif
+
     func loadIfNeeded() {
         guard !hasLoaded, !isLoading else { return }
         Task { await load() }

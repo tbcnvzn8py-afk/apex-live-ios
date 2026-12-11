@@ -2,9 +2,21 @@ import SwiftUI
 
 @main
 struct ApexLiveApp: App {
-    @StateObject private var liveModel = LiveViewModel()
-    @StateObject private var seasonModel = SeasonViewModel()
+    @StateObject private var liveModel: LiveViewModel
+    @StateObject private var seasonModel: SeasonViewModel
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        #if DEBUG
+        if UITestMode.enabled {
+            _liveModel = StateObject(wrappedValue: LiveViewModel.mock())
+            _seasonModel = StateObject(wrappedValue: SeasonViewModel.mock())
+            return
+        }
+        #endif
+        _liveModel = StateObject(wrappedValue: LiveViewModel())
+        _seasonModel = StateObject(wrappedValue: SeasonViewModel())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +27,7 @@ struct ApexLiveApp: App {
                 .tint(.redline)
         }
         .onChange(of: scenePhase) { phase in
+            guard !UITestMode.enabled else { return }
             switch phase {
             case .active:
                 liveModel.startPolling()
@@ -42,7 +55,13 @@ struct ContentView: View {
                 .tabItem { Label("积分", systemImage: "trophy") }
         }
         .background(Color.carbon)
-        .task { await liveModel.start() }
-        .task { seasonModel.loadIfNeeded() }
+        .task {
+            guard !UITestMode.enabled else { return }
+            await liveModel.start()
+        }
+        .task {
+            guard !UITestMode.enabled else { return }
+            seasonModel.loadIfNeeded()
+        }
     }
 }

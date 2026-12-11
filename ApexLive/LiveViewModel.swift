@@ -187,6 +187,27 @@ final class LiveViewModel: ObservableObject {
         }
     }
 
+    #if DEBUG
+    static func mock() -> LiveViewModel {
+        let model = LiveViewModel()
+        model.hasStarted = true
+        model.autoRefresh = false
+        model.liveActivityEnabled = false
+        model.favoriteNumbers = []
+        model.sessions = UITestData.sessions
+        model.meetings = [UITestData.meeting]
+        model.weekends = [RaceWeekend(meeting: UITestData.meeting, sessions: UITestData.sessions)]
+        model.session = UITestData.sessions.last
+        model.meeting = UITestData.meeting
+        model.rows = UITestData.liveRows
+        model.messages = UITestData.messages
+        model.weather = UITestData.weather
+        model.lastUpdated = Date()
+        model.lastDataDate = Date()
+        return model
+    }
+    #endif
+
     func toggleFavorite(_ driverNumber: Int) {
         if favoriteNumbers.contains(driverNumber) {
             favoriteNumbers.remove(driverNumber)

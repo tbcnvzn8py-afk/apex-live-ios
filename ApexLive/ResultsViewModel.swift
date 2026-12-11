@@ -12,6 +12,17 @@ final class ResultsViewModel: ObservableObject {
     private var loadedRaceID: String?
 
     func load(race: Race, force: Bool = false) async {
+        #if DEBUG
+        if UITestMode.enabled {
+            raceResults = UITestData.raceResults
+            qualifyingResults = UITestData.qualifyingResults
+            sprintResults = []
+            loadedRaceID = race.id
+            errorMessage = nil
+            isLoading = false
+            return
+        }
+        #endif
         guard !isLoading, force || loadedRaceID != race.id else { return }
         isLoading = true
         errorMessage = nil
