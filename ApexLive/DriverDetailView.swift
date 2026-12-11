@@ -31,9 +31,9 @@ struct DriverDetailView: View {
                         DetailLine(title: "上一圈", value: TimingFormat.lap(entry.lap?.lapDuration))
                         DetailLine(title: "与前车差距", value: TimingFormat.intervalValue(entry.interval))
                         DetailLine(title: "圈数", value: entry.lap.map { "第 \($0.lapNumber) 圈" } ?? "—")
-                        DetailLine(title: "第一段", value: TimingFormat.sector(entry.lap?.durationSector1))
-                        DetailLine(title: "第二段", value: TimingFormat.sector(entry.lap?.durationSector2))
-                        DetailLine(title: "第三段", value: TimingFormat.sector(entry.lap?.durationSector3))
+                        DetailLine(title: "S1 第一段", value: TimingFormat.sector(entry.lap?.durationSector1))
+                        DetailLine(title: "S2 第二段", value: TimingFormat.sector(entry.lap?.durationSector2))
+                        DetailLine(title: "S3 第三段", value: TimingFormat.sector(entry.lap?.durationSector3))
                         DetailLine(title: "本圈尾速", value: entry.lap?.stSpeed.map { "\($0) km/h" } ?? "—")
                     }
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
@@ -47,7 +47,7 @@ struct DriverDetailView: View {
                     }
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
 
-                    Text("数据来自 OpenF1。胎龄按当前圈数与 stint 估算；练习赛或数据中断时，部分字段可能为空。")
+                    Text("数据来自 OpenF1。S1／S2／S3 为最近完成圈的分段成绩；胎龄按当前圈数与 stint 估算，练习赛或数据中断时部分字段可能为空。")
                         .font(.caption).foregroundStyle(Color.pitGrey)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

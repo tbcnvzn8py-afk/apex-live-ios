@@ -15,6 +15,7 @@ final class LiveViewModel: ObservableObject {
     }
     @Published private(set) var rows: [LeaderboardEntry] = []
     @Published private(set) var messages: [RaceControlMessage] = []
+    @Published private(set) var teamRadio: [TeamRadioMessage] = []
     @Published private(set) var weather: WeatherSample?
     @Published private(set) var isLoading = false
     @Published private(set) var isRefreshing = false
@@ -144,16 +145,22 @@ final class LiveViewModel: ObservableObject {
             async let lapData: [LapUpdate] = client.openF1("laps", query: OpenF1Query.since("date_start", lapStart, sessionKey: key))
             async let stintData: [Stint] = client.openF1("stints", query: OpenF1Query.session(key))
             async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
+            async let radioData: [TeamRadioMessage]? = try? await client.openF1("team_radio", query: OpenF1Query.session(key))
             async let weatherData: [WeatherSample]? = try? await client.openF1("weather", query: OpenF1Query.session(key))
             async let meetingData: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
 
             let controls = await controlData
+            let radioMessages = await radioData
             let weatherSamples = await weatherData
             let meetingResults = await meetingData
             guard session?.sessionKey == key else { return }
 
             if let controls {
                 messages = controls.sorted { $0.date > $1.date }
+                if lastUpdated == nil { lastUpdated = Date() }
+            }
+            if let radioMessages {
+                teamRadio = radioMessages.sorted { $0.date > $1.date }
                 if lastUpdated == nil { lastUpdated = Date() }
             }
             if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
@@ -255,6 +262,7 @@ final class LiveViewModel: ObservableObject {
         meeting = nil
         rows = []
         messages = []
+        teamRadio = []
         weather = nil
         lastUpdated = nil
         lastDataDate = nil
@@ -276,6 +284,7 @@ final class LiveViewModel: ObservableObject {
         rebuildWeekends()
         rows = snapshot.rows
         messages = snapshot.messages
+        teamRadio = snapshot.teamRadio ?? []
         weather = snapshot.weather
         lastUpdated = snapshot.lastUpdated
         lastDataDate = snapshot.lastDataDate
@@ -307,7 +316,7 @@ final class LiveViewModel: ObservableObject {
         let snapshot = LiveSnapshot(
             session: session, sessions: sessions, meetings: meetings, meeting: meeting, rows: rows, messages: messages,
             weather: weather, intervals: Array(intervalCache.values), laps: Array(lapCache.values),
-            lastUpdated: lastUpdated, lastDataDate: lastDataDate
+            lastUpdated: lastUpdated, lastDataDate: lastDataDate, teamRadio: teamRadio
         )
         try? await cacheStore.save(snapshot)
     }

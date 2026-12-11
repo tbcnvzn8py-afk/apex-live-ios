@@ -42,6 +42,7 @@ struct LiveView: View {
                         Text("实时计时").tag(0)
                         Text("比赛结果").tag(2)
                         Text("赛会消息").tag(1)
+                        Text("TR").tag(3)
                     }
                     .pickerStyle(.segmented)
                     .padding(16)
@@ -53,8 +54,10 @@ struct LiveView: View {
                             messages: model.messages, drivers: model.rows.map(\.driver),
                             sessions: model.currentWeekend?.sessions ?? []
                         )
-                    } else {
+                    } else if page == 2 {
                         WeekendResultsView(race: matchingRace, sessions: model.currentWeekend?.sessions ?? [])
+                    } else {
+                        TeamRadioList(messages: model.teamRadio, drivers: model.rows.map(\.driver))
                     }
 
                     DataFooter(

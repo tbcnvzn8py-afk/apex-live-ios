@@ -167,6 +167,22 @@ struct RaceControlMessage: Identifiable, Codable, Hashable {
     var chineseMessage: String { F1Localization.raceControlTranslation(message) }
 }
 
+struct TeamRadioMessage: Identifiable, Codable, Hashable {
+    let meetingKey: Int?
+    let sessionKey: Int
+    let date: Date
+    let driverNumber: Int
+    let recordingURL: String
+
+    var id: String { "\(sessionKey)-\(driverNumber)-\(date.timeIntervalSince1970)" }
+    var url: URL? { URL(string: recordingURL) }
+
+    enum CodingKeys: String, CodingKey {
+        case meetingKey, sessionKey, date, driverNumber
+        case recordingURL = "recordingUrl"
+    }
+}
+
 struct WeatherSample: Codable, Hashable {
     let date: Date
     let airTemperature: Double

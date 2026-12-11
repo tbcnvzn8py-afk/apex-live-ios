@@ -74,12 +74,37 @@ struct LeaderboardRow: View {
             }
             .font(.caption).foregroundStyle(Color.pitGrey)
             .padding(.leading, 81)
+
+            if let lap = entry.lap,
+               lap.durationSector1 != nil || lap.durationSector2 != nil || lap.durationSector3 != nil {
+                HStack(spacing: 0) {
+                    SectorTime(label: "S1", value: lap.durationSector1)
+                    SectorTime(label: "S2", value: lap.durationSector2)
+                    SectorTime(label: "S3", value: lap.durationSector3)
+                    Spacer()
+                }
+                .padding(.leading, 81)
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，头车差距 \(TimingFormat.gap(entry.gapToLeader, position: entry.position))，前车差距 \(TimingFormat.intervalValue(entry.interval))，\(TimingFormat.compound(entry.stint?.compound))")
         .accessibilityHint("双击查看圈速、轮胎和进站详情")
+    }
+}
+
+private struct SectorTime: View {
+    let label: String
+    let value: Double?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(label).foregroundStyle(Color.pitGrey)
+            Text(TimingFormat.sector(value)).foregroundStyle(Color.timingWhite)
+        }
+        .font(.caption2.monospacedDigit())
+        .frame(width: 76, alignment: .leading)
     }
 }
 
