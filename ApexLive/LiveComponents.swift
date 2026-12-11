@@ -32,8 +32,14 @@ struct LeaderboardRow: View {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.redline)
                         }
                     }
-                    Text("\(entry.driver.chineseName) · \(entry.driver.teamChineseName)")
-                        .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.driver.chineseName)
+                            .font(.caption).foregroundStyle(Color.pitGrey)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        Text(entry.driver.teamChineseName)
+                            .font(.caption2).foregroundStyle(Color.pitGrey.opacity(0.8))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
                 }
                 Spacer(minLength: 5)
                 VStack(alignment: .trailing, spacing: 4) {
@@ -135,12 +141,17 @@ struct RaceControlList: View {
                             .frame(width: 58, alignment: .leading)
                         Rectangle().fill(flagColor(item.flag)).frame(width: 3)
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(language == "en" ? item.category : item.chineseSummary).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
-                                if let session = sessions.first(where: { $0.sessionKey == item.sessionKey }) {
-                                    Text(session.localizedName).font(.caption2).foregroundStyle(Color.redline)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(language == "en" ? item.category : item.chineseSummary)
+                                    .font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
+                                HStack(spacing: 8) {
+                                    if let session = sessions.first(where: { $0.sessionKey == item.sessionKey }) {
+                                        Text(session.localizedName).font(.caption2).foregroundStyle(Color.redline)
+                                    }
+                                    if let lap = item.lapNumber {
+                                        Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey)
+                                    }
                                 }
-                                if let lap = item.lapNumber { Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey) }
                             }
                             if language == "en" {
                                 Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)

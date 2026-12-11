@@ -106,9 +106,9 @@ private struct DriverStandingRow: View {
                 nationality: item.Driver.nationality
             )
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.Driver.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1)
+                Text(item.Driver.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1).minimumScaleFactor(0.75)
                 Text(item.Constructors.first?.chineseName ?? "—")
-                    .font(.subheadline).foregroundStyle(Color.pitGrey).lineLimit(1)
+                    .font(.subheadline).foregroundStyle(Color.pitGrey).lineLimit(1).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 3)
             StandingStats(wins: item.wins, points: item.points)
@@ -126,8 +126,8 @@ private struct ConstructorStandingRow: View {
             StandingPosition(value: item.position)
             TeamLogoView(teamName: item.Constructor.name, size: 54)
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.Constructor.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1)
-                Text(drivers).font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
+                Text(item.Constructor.chineseName).font(.headline).foregroundStyle(Color.timingWhite).lineLimit(1).minimumScaleFactor(0.75)
+                Text(drivers).font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 3)
             StandingStats(wins: item.wins, points: item.points)

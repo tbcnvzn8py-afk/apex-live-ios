@@ -30,9 +30,9 @@ private struct RaceResultRow: View {
                 size: 42, nationality: result.Driver.nationality
             )
             VStack(alignment: .leading, spacing: 3) {
-                Text(result.Driver.chineseName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(result.Driver.chineseName).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Text("发车 P\(result.grid ?? "—") · \(result.Constructor.chineseName)")
-                    .font(.caption2).foregroundStyle(Color.pitGrey).lineLimit(1)
+                    .font(.caption2).foregroundStyle(Color.pitGrey).lineLimit(1).minimumScaleFactor(0.8)
                 if result.FastestLap?.rank == "1", let lap = result.FastestLap?.Time?.time {
                     Text("最快圈 \(lap)").font(.caption2).foregroundStyle(.purple)
                 }
@@ -87,7 +87,7 @@ private struct QualifyingResultRow: View {
                 urlString: nil, code: result.Driver.code ?? "", teamName: result.Constructor.name,
                 size: 34, nationality: nil
             )
-            Text(result.Driver.chineseName).font(.caption.weight(.semibold)).lineLimit(1)
+            Text(result.Driver.chineseName).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(result.Q1 ?? "—").frame(width: 61)
             Text(result.Q2 ?? "—").frame(width: 61)

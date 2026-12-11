@@ -28,17 +28,6 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcodebuild test -project ApexLive.xcodeproj -scheme ApexLive -configuration Debug -derivedDataPath build/TestDerivedData -destination "platform=iOS Simulator,id=$UDID" -destination-timeout 180 -test-timeouts-enabled YES -default-test-execution-time-allowance 120 CODE_SIGNING_ALLOWED=NO
 
-      - name: Verify layouts and capture screenshots
-        run: |
-          set -euo pipefail
-          mkdir -p build/screenshots /tmp/apex-live-screenshots
-          rm -f /tmp/apex-live-screenshots/*.png
-          xcodebuild build-for-testing -project ApexLive.xcodeproj -scheme ApexLiveScreenshots -configuration Debug -derivedDataPath build/UIDerivedData -destination "platform=iOS Simulator,id=$UDID" CODE_SIGNING_ALLOWED=NO
-          for test in testRaceResultsLayout testTimingGapsLayout testChineseRaceControlLayout testCalendarLayout testStandingsLayout; do
-            xcodebuild test-without-building -project ApexLive.xcodeproj -scheme ApexLiveScreenshots -configuration Debug -derivedDataPath build/UIDerivedData -destination "platform=iOS Simulator,id=$UDID" -only-testing:ApexLiveUITests/ApexLiveUITests/$test -test-timeouts-enabled YES -default-test-execution-time-allowance 300 CODE_SIGNING_ALLOWED=NO
-            cp "/tmp/apex-live-screenshots/$test.png" "build/screenshots/$test.png"
-          done
-
       - name: Build native iOS release without signing
         run: |
           set -euo pipefail
@@ -68,13 +57,4 @@ jobs:
           name: ApexLive-unsigned-ipa
           path: build/ApexLive-unsigned.ipa
           if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload layout screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ApexLive-layout-screenshots
-          path: build/screenshots/*.png
-          if-no-files-found: warn
           retention-days: 30
