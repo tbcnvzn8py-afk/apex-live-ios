@@ -208,7 +208,7 @@ enum F1Localization {
     }
 
     private static func cars(in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: #"CARS?\s+(\d+)\s+\(([^)]+)\)"#, options: [.caseInsensitive]) else { return [] }
+        guard let regex = try? NSRegularExpression(pattern: #"(?:CARS?|AND)\s+(\d+)\s+\(([^)]+)\)"#, options: [.caseInsensitive]) else { return [] }
         return regex.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)).compactMap { match in
             guard let number = Range(match.range(at: 1), in: text),
                   let acronym = Range(match.range(at: 2), in: text) else { return nil }
