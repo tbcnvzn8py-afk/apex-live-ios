@@ -99,6 +99,123 @@ enum F1Localization {
         return flags[nationality]
     }
 
+    static func raceControlTranslation(_ message: String) -> String {
+        let value = message.uppercased()
+        let subject = cars(in: value).first ?? "相关车手"
+
+        if value.contains("DELETED") && value.contains("TRACK LIMITS") {
+            let turn = capture(#"TURN\s+(\d+)"#, in: value) ?? "相关"
+            if value.contains("NEXT LAP") {
+                return "\(subject)下一圈成绩因在第 \(turn) 弯超出赛道限制被取消。"
+            }
+            if let time = capture(#"TIME\s+([0-9:.]+)"#, in: value) {
+                return "\(subject)的圈速 \(time) 因在第 \(turn) 弯超出赛道限制被取消。"
+            }
+            return "\(subject)的圈速因在第 \(turn) 弯超出赛道限制被取消。"
+        }
+        if value.contains("BLACK AND WHITE") {
+            return value.contains("TRACK LIMITS") ? "\(subject)因超出赛道限制，被出示黑白旗警告。" : "\(subject)被出示黑白旗警告。"
+        }
+        if let seconds = capture(#"(\d+)\s+SECOND(?:S)?\s+TIME\s+PENALTY"#, in: value) {
+            return "\(subject)被处以 \(seconds) 秒罚时。"
+        }
+        if value.contains("DRIVE THROUGH PENALTY") { return "\(subject)被判通过维修区。" }
+        if value.contains("STOP AND GO PENALTY") { return "\(subject)被判停站处罚。" }
+        if value.contains("GRID PENALTY") { return "\(subject)被罚退后发车。" }
+        if value.contains("DISQUALIFIED") { return "\(subject)被取消比赛资格。" }
+        if value.contains("NO FURTHER ACTION") { return "\(subject)不再采取进一步行动。" }
+        if value.contains("INCIDENT INVOLVING") {
+            let involved = cars(in: value).joined(separator: "、")
+            return "涉及 \(involved) 的事故正在接受赛会调查。"
+        }
+        if value.contains("UNDER INVESTIGATION") || value.contains("INVESTIGATED") {
+            return "\(subject)正在接受赛会调查。"
+        }
+        if value.contains("NOTED") { return "\(subject)已被赛会记录。" }
+        if value.contains("PENALTY") || value.contains("PENALISED") { return "\(subject)受到赛会处罚。" }
+
+        if value.contains("DOUBLE YELLOW"), let sector = capture(#"SECTOR\s+(\d+)"#, in: value) {
+            return "第 \(sector) 赛段双黄旗。"
+        }
+        if value.contains("YELLOW FLAG"), let sector = capture(#"SECTOR\s+(\d+)"#, in: value) {
+            return "第 \(sector) 赛段黄旗。"
+        }
+        if value.contains("RED FLAG") { return "红旗，比赛暂停。" }
+        if value.contains("GREEN FLAG") { return "绿旗，比赛恢复。" }
+        if value.contains("CHEQUERED FLAG") { return "方格旗，比赛结束。" }
+        if value.contains("BLUE FLAG") { return "蓝旗，请让行快车。" }
+        if value.contains("WHITE FLAG") { return "白旗。" }
+
+        if value.contains("VIRTUAL SAFETY CAR ENDING") { return "虚拟安全车即将结束。" }
+        if value.contains("VIRTUAL SAFETY CAR DEPLOYED") { return "虚拟安全车已启用。" }
+        if value.contains("SAFETY CAR IN THIS LAP") { return "安全车将在本圈结束后返回维修区。" }
+        if value.contains("SAFETY CAR DEPLOYED") { return "安全车已出动。" }
+        if value.contains("SAFETY CAR") { return "安全车相关通知。" }
+        if value.contains("SESSION STARTED") { return "比赛开始。" }
+        if value.contains("SESSION SUSPENDED") { return "比赛暂停。" }
+        if value.contains("SESSION RESUMED") || value.contains("RESTART") { return "比赛恢复或重新开始。" }
+        if value.contains("FORMATION LAP") { return "暖胎圈开始。" }
+
+        if value.contains("GREEN LIGHT") && value.contains("PIT EXIT OPEN") { return "绿灯亮起，维修区出口已开放。" }
+        if value.contains("PIT EXIT OPEN") { return "维修区出口已开放。" }
+        if value.contains("PIT EXIT CLOSED") { return "维修区出口已关闭。" }
+        if value.contains("PIT ENTRY OPEN") { return "维修区入口已开放。" }
+        if value.contains("PIT ENTRY CLOSED") { return "维修区入口已关闭。" }
+        if value.contains("PIT LANE OPEN") { return "维修区通道已开放。" }
+        if value.contains("PIT LANE CLOSED") { return "维修区通道已关闭。" }
+        if value.contains("DRS ENABLED") { return "DRS 已启用。" }
+        if value.contains("DRS DISABLED") { return "DRS 已停用。" }
+        if value.contains("TRACK CLEAR") { return "赛道已清理完毕。" }
+        if value.contains("DEBRIS ON TRACK") { return "赛道上有碎片。" }
+        if value.contains("MARSHALS ON TRACK") { return "赛道工作人员正在赛道上作业。" }
+        if value.contains("SLIPPERY TRACK") { return "赛道湿滑。" }
+
+        if value.contains("RISK OF RAIN") {
+            let session = value.contains("PRACTICE 1") ? "第一次练习赛"
+                : value.contains("PRACTICE 2") ? "第二次练习赛"
+                : value.contains("PRACTICE 3") ? "第三次练习赛"
+                : value.contains("QUALIFYING") ? "排位赛"
+                : value.contains("SPRINT") ? "冲刺赛" : "正赛"
+            let rain = capture(#"IS\s+(\d+)%"#, in: value) ?? "未知"
+            return "\(session)降雨概率为 \(rain)%。"
+        }
+        if let temperature = capture(#"AIR TEMPERATURE\s+([0-9.]+)"#, in: value) {
+            return "空气温度为 \(temperature)°C。"
+        }
+        if let temperature = capture(#"TRACK TEMPERATURE\s+([0-9.]+)"#, in: value) {
+            return "赛道温度为 \(temperature)°C。"
+        }
+        if let humidity = capture(#"HUMIDITY\s+([0-9.]+)"#, in: value) {
+            return "空气湿度为 \(humidity)%。"
+        }
+        if let wind = capture(#"WIND SPEED\s+([0-9.]+)"#, in: value) {
+            return "风速为 \(wind) 米/秒。"
+        }
+        if value.contains("FASTEST LAP") { return "\(subject)做出最快圈速。" }
+        if value.contains("TRACK LIMITS") {
+            let turn = capture(#"TURN\s+(\d+)"#, in: value) ?? "相关"
+            return "\(subject)在第 \(turn) 弯超出赛道限制。"
+        }
+        return raceControlSummary(message) + "。"
+    }
+
+    private static func capture(_ pattern: String, in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)),
+              match.numberOfRanges > 1,
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range])
+    }
+
+    private static func cars(in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: #"CARS?\s+(\d+)\s+\(([^)]+)\)"#, options: [.caseInsensitive]) else { return [] }
+        return regex.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)).compactMap { match in
+            guard let number = Range(match.range(at: 1), in: text),
+                  let acronym = Range(match.range(at: 2), in: text) else { return nil }
+            return "\(text[number]) 号车（\(text[acronym])）"
+        }
+    }
+
     static func raceControlSummary(_ message: String) -> String {
         let value = message.uppercased()
         if value.contains("BLACK AND WHITE") { return "黑白旗警告" }

@@ -164,6 +164,7 @@ struct RaceControlMessage: Identifiable, Codable, Hashable {
     let message: String
     var id: String { "\(sessionKey ?? 0)-\(date.timeIntervalSince1970)-\(driverNumber ?? 0)-\(message)" }
     var chineseSummary: String { F1Localization.raceControlSummary(message) }
+    var chineseMessage: String { F1Localization.raceControlTranslation(message) }
 }
 
 struct WeatherSample: Codable, Hashable {

@@ -29,6 +29,7 @@ struct DriverDetailView: View {
 
                     VStack(spacing: 0) {
                         DetailLine(title: "上一圈", value: TimingFormat.lap(entry.lap?.lapDuration))
+                        DetailLine(title: "与前车差距", value: TimingFormat.intervalValue(entry.interval))
                         DetailLine(title: "圈数", value: entry.lap.map { "第 \($0.lapNumber) 圈" } ?? "—")
                         DetailLine(title: "第一段", value: TimingFormat.sector(entry.lap?.durationSector1))
                         DetailLine(title: "第二段", value: TimingFormat.sector(entry.lap?.durationSector2))

@@ -103,6 +103,12 @@ enum TimingFormat {
         return value.text ?? ""
     }
 
+    static func intervalValue(_ value: NumberOrString?) -> String {
+        guard let value else { return "—" }
+        if let number = value.number { return String(format: "+%.3f", number) }
+        return value.text?.replacingOccurrences(of: "LAP", with: "圈") ?? "—"
+    }
+
     static func compound(_ value: String?) -> String {
         switch value?.uppercased() {
         case "SOFT": return "软胎"

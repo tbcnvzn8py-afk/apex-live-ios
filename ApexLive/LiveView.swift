@@ -136,7 +136,7 @@ struct LiveView: View {
                 HStack {
                     Text("名次 / 车手 · \(visibleRows.count) 台")
                     Spacer()
-                    Text("与领跑者差距")
+                    Text("头车 / 前车")
                 }
                 .font(.caption).foregroundStyle(Color.pitGrey)
                 .padding(.horizontal, 16).padding(.bottom, 8)

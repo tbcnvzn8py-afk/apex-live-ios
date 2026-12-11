@@ -36,12 +36,19 @@ struct LeaderboardRow: View {
                         .font(.caption).foregroundStyle(Color.pitGrey).lineLimit(1)
                 }
                 Spacer(minLength: 5)
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(TimingFormat.gap(entry.gapToLeader, position: entry.position))
-                        .font(.system(.headline, design: .monospaced).weight(.bold))
-                        .foregroundStyle(entry.position == 1 ? Color.redline : Color.timingWhite)
-                    Text(TimingFormat.interval(entry.interval))
-                        .font(.caption2).foregroundStyle(Color.pitGrey)
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Text("头车").font(.caption2).foregroundStyle(Color.pitGrey)
+                        Text(TimingFormat.gap(entry.gapToLeader, position: entry.position))
+                            .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                            .foregroundStyle(entry.position == 1 ? Color.redline : Color.timingWhite)
+                    }
+                    HStack(spacing: 5) {
+                        Text("前车").font(.caption2).foregroundStyle(Color.pitGrey)
+                        Text(TimingFormat.intervalValue(entry.interval))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color.timingWhite)
+                    }
                 }
             }
 
@@ -65,7 +72,7 @@ struct LeaderboardRow: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，\(TimingFormat.gap(entry.gapToLeader, position: entry.position))，\(TimingFormat.compound(entry.stint?.compound))")
+        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，头车差距 \(TimingFormat.gap(entry.gapToLeader, position: entry.position))，前车差距 \(TimingFormat.intervalValue(entry.interval))，\(TimingFormat.compound(entry.stint?.compound))")
         .accessibilityHint("双击查看圈速、轮胎和进站详情")
     }
 }
@@ -96,18 +103,31 @@ struct RaceControlList: View {
     let messages: [RaceControlMessage]
     let drivers: [OpenF1Driver]
     let sessions: [OpenF1Session]
+    @AppStorage("raceControl.language") private var language = "zh"
 
     var body: some View {
         if messages.isEmpty {
             EmptyState(title: "暂无赛会消息", message: "这个比赛周暂无赛会记录，或上游尚未提供历史消息。")
         } else {
             LazyVStack(spacing: 0) {
-                HStack {
-                    Text("整个比赛周 · \(messages.count) 条")
+                HStack(spacing: 10) {
+                    Text("整周 \(messages.count) 条")
                     Spacer()
+                    Picker("赛会消息语言", selection: $language) {
+                        Text("中文").tag("zh")
+                        Text("对照").tag("both")
+                        Text("EN").tag("en")
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 190)
                 }
                 .font(.caption).foregroundStyle(Color.pitGrey)
                 .padding(.horizontal, 16).padding(.vertical, 10)
+                if language != "en" {
+                    Text("中文辅助翻译，英文原文为准")
+                        .font(.caption2).foregroundStyle(Color.pitGrey)
+                        .padding(.horizontal, 16).padding(.bottom, 6)
+                }
                 ForEach(messages) { item in
                     HStack(alignment: .top, spacing: 12) {
                         Text(item.date.formatted(date: .omitted, time: .shortened))
@@ -116,14 +136,23 @@ struct RaceControlList: View {
                         Rectangle().fill(flagColor(item.flag)).frame(width: 3)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text(item.chineseSummary).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
+                                Text(language == "en" ? item.category : item.chineseSummary).font(.caption.weight(.bold)).foregroundStyle(flagColor(item.flag))
                                 if let session = sessions.first(where: { $0.sessionKey == item.sessionKey }) {
                                     Text(session.localizedName).font(.caption2).foregroundStyle(Color.redline)
                                 }
                                 if let lap = item.lapNumber { Text("第 \(lap) 圈").font(.caption2).foregroundStyle(Color.pitGrey) }
                             }
-                            Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)
-                                .fixedSize(horizontal: false, vertical: true)
+                            if language == "en" {
+                                Text(item.message).font(.subheadline).foregroundStyle(Color.timingWhite)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(item.chineseMessage).font(.subheadline).foregroundStyle(Color.timingWhite)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if language == "both" {
+                                    Text(item.message).font(.caption).foregroundStyle(Color.pitGrey)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                             if let number = item.driverNumber,
                                let driver = drivers.first(where: { $0.driverNumber == number }) {
                                 Text("#\(number) \(driver.chineseName) · \(driver.teamChineseName)").font(.caption).foregroundStyle(Color.pitGrey)
