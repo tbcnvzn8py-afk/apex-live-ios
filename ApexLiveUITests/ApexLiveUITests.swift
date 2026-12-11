@@ -20,7 +20,7 @@ final class ApexLiveUITests: XCTestCase {
         require("阿布扎比大奖赛")
         require("马克斯·维斯塔潘")
         require("1:27:36.635")
-        require("1:27.335")
+        require("最快圈 1:27.335")
         XCTAssertFalse(app.staticTexts["冲刺赛"].exists)
     }
 
