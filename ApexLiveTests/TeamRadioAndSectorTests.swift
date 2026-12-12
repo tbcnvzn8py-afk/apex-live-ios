@@ -27,4 +27,18 @@ final class TeamRadioAndSectorTests: XCTestCase {
         XCTAssertEqual(TimingFormat.sector(lap.durationSector1), "18.309")
         XCTAssertEqual(TimingFormat.lap(lap.lapDuration), "1:29.407")
     }
+
+    func testChineseTranslationResponseParsing() throws {
+        let data = """
+        {"responseStatus":200,"responseData":{"translatedText":"进站进站。我们正在检查前翼。"}}
+        """.data(using: .utf8)!
+        XCTAssertEqual(try TeamRadioTranslator.parse(data), "进站进站。我们正在检查前翼。")
+    }
+
+    func testTranslationRejectsQuotaWarning() {
+        let data = """
+        {"responseStatus":429,"responseData":{"translatedText":"MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS"}}
+        """.data(using: .utf8)!
+        XCTAssertThrowsError(try TeamRadioTranslator.parse(data))
+    }
 }

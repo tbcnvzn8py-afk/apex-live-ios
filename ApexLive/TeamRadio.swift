@@ -2,15 +2,35 @@ import SwiftUI
 import AVFoundation
 import Speech
 
+private struct TeamRadioTextEntry: Codable {
+    let english: String
+    let chinese: String?
+}
+
 @MainActor
 final class TeamRadioViewModel: ObservableObject {
     @Published private(set) var playingID: String?
     @Published private(set) var transcripts: [String: String] = [:]
+    @Published private(set) var translations: [String: String] = [:]
+    @Published private(set) var translationErrors: [String: String] = [:]
     @Published private(set) var loading: Set<String> = []
     @Published private(set) var errors: [String: String] = [:]
 
     private var player: AVPlayer?
     private var endObserver: NSObjectProtocol?
+    private var queue: [String: TeamRadioMessage] = [:]
+    private var autoTask: Task<Void, Never>?
+    private let storeURL: URL
+
+    init(storeURL: URL? = nil) {
+        self.storeURL = storeURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("apex-team-radio-text-v1.json")
+        if let data = try? Data(contentsOf: self.storeURL),
+           let entries = try? JSONDecoder().decode([String: TeamRadioTextEntry].self, from: data) {
+            transcripts = entries.mapValues(\.english)
+            translations = entries.compactMapValues(\.chinese)
+        }
+    }
 
     func toggle(_ item: TeamRadioMessage) {
         if playingID == item.id {
@@ -44,6 +64,37 @@ final class TeamRadioViewModel: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    func transcribeAutomatically(_ messages: [TeamRadioMessage]) {
+        for item in messages {
+            let source = transcripts[item.id]
+            if source == nil || (translations[item.id] == nil && source?.isEmpty == false) {
+                queue[item.id] = item
+            }
+        }
+        processNext()
+    }
+
+    func cancelAutomatic() {
+        autoTask?.cancel()
+        autoTask = nil
+        queue.removeAll()
+    }
+
+    private func processNext() {
+        guard autoTask == nil, let item = queue.values.sorted(by: { $0.date > $1.date }).first else { return }
+        autoTask = Task { [weak self] in
+            guard let self else { return }
+            if self.transcripts[item.id] == nil {
+                await self.transcribe(item)
+            } else {
+                await self.translate(item)
+            }
+            self.queue.removeValue(forKey: item.id)
+            self.autoTask = nil
+            self.processNext()
+        }
+    }
+
     func transcribe(_ item: TeamRadioMessage) async {
         guard !loading.contains(item.id), transcripts[item.id] == nil else { return }
         guard let url = item.url else {
@@ -70,9 +121,26 @@ final class TeamRadioViewModel: ObservableObject {
             try data.write(to: file, options: .atomic)
             defer { try? FileManager.default.removeItem(at: file) }
             let text = try await Self.recognize(file: file, recognizer: recognizer)
-            transcripts[item.id] = text.isEmpty ? "未识别到清晰语音。" : text
+            transcripts[item.id] = text
+            persist()
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                await translate(item)
+            }
         } catch {
             errors[item.id] = error.localizedDescription
+        }
+    }
+
+    func translate(_ item: TeamRadioMessage) async {
+        guard translations[item.id] == nil,
+              let source = transcripts[item.id],
+              !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        translationErrors[item.id] = nil
+        do {
+            translations[item.id] = try await TeamRadioTranslator.chinese(for: source)
+            persist()
+        } catch {
+            translationErrors[item.id] = error.localizedDescription
         }
     }
 
@@ -101,6 +169,20 @@ final class TeamRadioViewModel: ObservableObject {
         }
     }
 
+    private func persist() {
+        let ids = Set(transcripts.keys).union(translations.keys)
+        var entries: [String: TeamRadioTextEntry] = [:]
+        for id in ids {
+            if let english = transcripts[id] {
+                entries[id] = TeamRadioTextEntry(english: english, chinese: translations[id])
+            }
+        }
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        let directory = storeURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: storeURL, options: .atomic)
+    }
+
     private static func failure(_ message: String) -> NSError {
         NSError(domain: "ApexLive.TeamRadio", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
@@ -110,14 +192,17 @@ struct TeamRadioList: View {
     let messages: [TeamRadioMessage]
     let drivers: [OpenF1Driver]
     @StateObject private var model = TeamRadioViewModel()
+    @AppStorage("teamRadio.autoTranscribe") private var autoTranscribe = true
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("TR 车队无线电 · 公开录音")
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.timingWhite)
-                Text("无官方逐字稿；可播放或转文字，英文识别结果仅供参考")
+                Text("英文为语音识别，中文为在线机器翻译；均非官方逐字稿")
                     .font(.caption2).foregroundStyle(Color.pitGrey)
+                Toggle("自动转文字并显示中英对照", isOn: $autoTranscribe)
+                    .font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16).padding(.vertical, 10)
@@ -137,7 +222,23 @@ struct TeamRadioList: View {
             }
         }
         .background(Color.rubber.opacity(0.42))
-        .onDisappear { model.stop() }
+        .onAppear {
+            if autoTranscribe { model.transcribeAutomatically(messages) }
+        }
+        .onChange(of: autoTranscribe) { enabled in
+            if enabled {
+                model.transcribeAutomatically(messages)
+            } else {
+                model.cancelAutomatic()
+            }
+        }
+        .onChange(of: messages.map(\.id)) { _ in
+            if autoTranscribe { model.transcribeAutomatically(messages) }
+        }
+        .onDisappear {
+            model.stop()
+            model.cancelAutomatic()
+        }
     }
 }
 
@@ -172,11 +273,37 @@ private struct TeamRadioRow: View {
             }
 
             if let transcript = model.transcripts[item.id] {
-                Text(transcript)
-                    .font(.subheadline).foregroundStyle(Color.timingWhite)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                if transcript.isEmpty {
+                    Text("未识别到清晰语音。").font(.caption).foregroundStyle(Color.pitGrey)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("EN · 语音识别原文")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(Color.pitGrey)
+                        Text(transcript)
+                            .font(.subheadline).foregroundStyle(Color.timingWhite)
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        Divider().overlay(Color.white.opacity(0.08))
+                        Text("中文 · 机器翻译")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(Color.redline)
+                        if let translation = model.translations[item.id] {
+                            Text(translation)
+                                .font(.subheadline).foregroundStyle(Color.timingWhite)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        } else if let error = model.translationErrors[item.id] {
+                            Text(error).font(.caption).foregroundStyle(.yellow)
+                            Button("重试中文翻译") { Task { await model.translate(item) } }
+                                .font(.caption.weight(.semibold))
+                        } else {
+                            HStack(spacing: 7) {
+                                if model.loading.contains(item.id) { ProgressView().scaleEffect(0.7) }
+                                Text("正在等待或翻译中文…")
+                            }
+                            .font(.caption).foregroundStyle(Color.pitGrey)
+                        }
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+                }
             } else {
                 Button {
                     Task { await model.transcribe(item) }
