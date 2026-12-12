@@ -12,14 +12,13 @@ struct ApexLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(alignment: .top, spacing: 7) {
-                        Image(systemName: "flag.checkered")
-                            .font(.caption.weight(.bold)).foregroundStyle(.red)
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Capsule().fill(Color.red).frame(width: 3, height: 20)
+                        VStack(alignment: .leading, spacing: 1) {
                             Text(context.state.circuitName)
-                                .font(.caption.weight(.semibold)).lineLimit(1)
-                            Text(context.state.sessionName)
-                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                            Text("\(context.state.sessionName) · APEX LIVE")
+                                .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                 }
@@ -27,12 +26,16 @@ struct ApexLiveActivityWidget: Widget {
                     ActivityStatusPill(isLive: context.state.isLive)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 8) {
-                        ForEach(context.state.drivers.prefix(3)) { driver in
-                            IslandDriverCard(driver: driver)
+                    HStack(spacing: 0) {
+                        ForEach(Array(context.state.drivers.prefix(3).enumerated()), id: \.element.id) { index, driver in
+                            IslandDriverInline(driver: driver)
+                            if index < 2 {
+                                Divider().overlay(Color.white.opacity(0.09))
+                                    .frame(height: 32).padding(.horizontal, 7)
+                            }
                         }
                     }
-                    .padding(.top, 7)
+                    .padding(.top, 6)
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
@@ -43,7 +46,7 @@ struct ApexLiveActivityWidget: Widget {
                 }
             } compactTrailing: {
                 if let second = context.state.drivers.dropFirst().first {
-                    Text("P2 \(second.gap)")
+                    Text("P2 \(second.gap == "—" ? second.code : second.gap)")
                         .font(.caption2.monospacedDigit()).lineLimit(1)
                 } else {
                     Text(context.state.isLive ? "LIVE" : "END")
@@ -137,25 +140,23 @@ private struct LockScreenDriverRow: View {
 }
 
 @available(iOS 16.1, *)
-private struct IslandDriverCard: View {
+private struct IslandDriverInline: View {
     let driver: ApexLiveActivityAttributes.ActivityDriver
 
     var body: some View {
-        VStack(spacing: 2) {
-            Text("P\(driver.position)")
-                .font(.caption2).foregroundStyle(.secondary)
-            Text(driver.code)
-                .font(.headline.weight(.heavy)).lineLimit(1)
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Text("P\(driver.position)")
+                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                Circle().fill(Color(activityHex: driver.teamColor)).frame(width: 4, height: 4)
+                Text(driver.code)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded)).lineLimit(1)
+            }
             Text(driver.gap)
-                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .background(
-            Color.white.opacity(0.065),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
     }
 }
 
