@@ -63,38 +63,38 @@ private struct LockScreenActivityView: View {
     let state: ApexLiveActivityAttributes.ContentState
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 8) {
+            VStack(spacing: 5) {
+                HStack(spacing: 7) {
+                    Capsule().fill(Color.red).frame(width: 18, height: 3)
+                    Text("APEX LIVE")
+                        .font(.system(size: 9, weight: .heavy)).tracking(1.1)
+                    Text("· \(state.sessionName)")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    ActivityStatusPill(isLive: state.isLive)
+                }
+                HStack {
                     Text(state.circuitName)
-                        .font(.subheadline.weight(.bold)).lineLimit(1)
-                    Text(state.sessionName)
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Spacer()
+                    Text("更新 \(state.updatedAt.formatted(date: .omitted, time: .shortened))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 6)
-                ActivityStatusPill(isLive: state.isLive)
             }
 
-            VStack(spacing: 6) {
-                ForEach(state.drivers.prefix(3)) { driver in
+            VStack(spacing: 0) {
+                ForEach(Array(state.drivers.prefix(3).enumerated()), id: \.element.id) { index, driver in
                     LockScreenDriverRow(driver: driver)
+                    if index < 2 {
+                        Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 28)
+                    }
                 }
             }
-
-            HStack {
-                Text("前三名 · Apex Live")
-                Spacer()
-                Text("更新 \(state.updatedAt.formatted(date: .omitted, time: .shortened))")
-            }
-            .font(.caption2).foregroundStyle(.secondary)
         }
-        .padding(12)
-        .background(
-            Color.white.opacity(0.055),
-            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-        )
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .foregroundStyle(.white)
     }
 }
@@ -106,26 +106,31 @@ private struct LockScreenDriverRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("P\(driver.position)")
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .frame(width: 24, alignment: .leading)
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(Color(activityHex: driver.teamColor))
-                .frame(width: 3, height: 25)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, alignment: .leading)
+            Circle().fill(Color(activityHex: driver.teamColor)).frame(width: 6, height: 6)
             Text(driver.code)
-                .font(.subheadline.weight(.heavy))
-                .frame(width: 38, alignment: .leading)
+                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .frame(width: 42, alignment: .leading)
             Text(driver.chineseName)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 2)
             Text(driver.tyre)
-                .font(.caption2).foregroundStyle(.secondary)
-                .frame(width: 34).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(
+                    Color.white.opacity(0.06),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
             Text(driver.gap)
-                .font(.caption.monospacedDigit().weight(.semibold))
-                .frame(width: 64, alignment: .trailing)
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .frame(width: 62, alignment: .trailing)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
+        .frame(height: 27)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("第 \(driver.position) 名，\(driver.chineseName)，\(driver.gap)，\(driver.tyre)")
     }
@@ -160,12 +165,12 @@ private struct ActivityStatusPill: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Circle().fill(isLive ? Color.red : Color.gray).frame(width: 5, height: 5)
+            Circle().fill(isLive ? Color.red : Color.gray).frame(width: 4, height: 4)
             Text(isLive ? "直播中" : "已结束")
-                .font(.caption2.weight(.semibold))
+                .font(.system(size: 10, weight: .semibold))
         }
         .foregroundStyle(isLive ? Color.red : Color.secondary)
-        .padding(.horizontal, 8).padding(.vertical, 4)
+        .padding(.horizontal, 7).padding(.vertical, 3)
         .background((isLive ? Color.red : Color.gray).opacity(0.14), in: Capsule())
     }
 }
