@@ -56,12 +56,12 @@ struct StatusPill: View {
     let isLive: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle().fill(isLive ? Color.redline : Color.pitGrey).frame(width: 7, height: 7)
-            Text(text).font(.caption.weight(.bold)).monospacedDigit()
+        HStack(spacing: 5) {
+            Circle().fill(isLive ? Color.redline : Color.pitGrey).frame(width: 5, height: 5)
+            Text(text).font(.caption2.weight(.bold)).monospacedDigit()
         }
         .foregroundStyle(isLive ? Color.redline : Color.pitGrey)
-        .padding(.horizontal, 10).padding(.vertical, 6)
+        .padding(.horizontal, 8).padding(.vertical, 5)
         .background((isLive ? Color.redline : Color.pitGrey).opacity(0.10), in: Capsule())
     }
 }

@@ -51,10 +51,8 @@ final class LiveViewModel: ObservableObject {
     private var hasStarted = false
     private var pollTask: Task<Void, Never>?
     private var pendingRefresh = false
-    private var intervalCache = [Int: IntervalUpdate]()
-    private var lapCache = [Int: LapUpdate]()
-    private var lastIntervalDate: Date?
-    private var lastLapDate: Date?
+    private var dataCache = LiveDataCache()
+    private var driverCache: [OpenF1Driver] = []
 
     init(defaults: UserDefaults = .standard, cacheStore: LiveCacheStore = LiveCacheStore()) {
         self.defaults = defaults
@@ -135,19 +133,29 @@ final class LiveViewModel: ObservableObject {
         }
         let reference = min(max(Date(), current.dateStart), current.dateEnd)
         let initialStart = max(current.dateStart, reference.addingTimeInterval(-600))
-        let intervalStart = lastIntervalDate?.addingTimeInterval(-2) ?? initialStart
-        let lapStart = lastLapDate?.addingTimeInterval(-2) ?? initialStart
+        let positionStart = dataCache.lastPositionDate?.addingTimeInterval(-2) ?? current.dateStart
+        let intervalStart = dataCache.lastIntervalDate?.addingTimeInterval(-2) ?? initialStart
+        let lapStart = dataCache.lastLapDate?.addingTimeInterval(-2) ?? initialStart
+        let controlQuery = dataCache.lastRaceControlDate.map {
+            OpenF1Query.sinceMeeting("date", $0.addingTimeInterval(-2), meetingKey: current.meetingKey)
+        } ?? OpenF1Query.meeting(current.meetingKey)
+        let radioQuery = dataCache.lastTeamRadioDate.map {
+            OpenF1Query.since("date", $0.addingTimeInterval(-2), sessionKey: key)
+        } ?? OpenF1Query.session(key)
+        let weatherQuery = dataCache.lastWeatherDate.map {
+            OpenF1Query.since("date", $0.addingTimeInterval(-2), sessionKey: key)
+        } ?? OpenF1Query.session(key)
 
         do {
-            async let driverData: [OpenF1Driver] = client.openF1("drivers", query: OpenF1Query.session(key))
-            async let positionData: [PositionUpdate] = client.openF1("position", query: OpenF1Query.session(key))
+            async let driverData: [OpenF1Driver] = loadDrivers(key)
+            async let positionData: [PositionUpdate] = client.openF1("position", query: OpenF1Query.since("date", positionStart, sessionKey: key))
             async let intervalData: [IntervalUpdate] = client.openF1("intervals", query: OpenF1Query.since("date", intervalStart, sessionKey: key))
             async let lapData: [LapUpdate] = client.openF1("laps", query: OpenF1Query.since("date_start", lapStart, sessionKey: key))
             async let stintData: [Stint] = client.openF1("stints", query: OpenF1Query.session(key))
-            async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
-            async let radioData: [TeamRadioMessage]? = try? await client.openF1("team_radio", query: OpenF1Query.session(key))
-            async let weatherData: [WeatherSample]? = try? await client.openF1("weather", query: OpenF1Query.session(key))
-            async let meetingData: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "meeting_key", value: String(current.meetingKey))])
+            async let controlData: [RaceControlMessage]? = try? await client.openF1("race_control", query: controlQuery)
+            async let radioData: [TeamRadioMessage]? = try? await client.openF1("team_radio", query: radioQuery)
+            async let weatherData: [WeatherSample]? = try? await client.openF1("weather", query: weatherQuery)
+            async let meetingData: [OpenF1Meeting]? = loadMeeting(current.meetingKey)
 
             let controls = await controlData
             let radioMessages = await radioData
@@ -156,15 +164,18 @@ final class LiveViewModel: ObservableObject {
             guard session?.sessionKey == key else { return }
 
             if let controls {
-                messages = controls.sorted { $0.date > $1.date }
+                dataCache.merge(raceControl: controls)
+                messages = dataCache.sortedRaceControl
                 if lastUpdated == nil { lastUpdated = Date() }
             }
             if let radioMessages {
-                teamRadio = radioMessages.sorted { $0.date > $1.date }
+                dataCache.merge(teamRadio: radioMessages)
+                teamRadio = dataCache.sortedTeamRadio
                 if lastUpdated == nil { lastUpdated = Date() }
             }
-            if let latestWeather = weatherSamples?.max(by: { $0.date < $1.date }) {
-                weather = latestWeather
+            if let weatherSamples {
+                dataCache.merge(weather: weatherSamples)
+                weather = dataCache.weather
             }
             if let latestMeeting = meetingResults?.first {
                 meeting = latestMeeting
@@ -175,14 +186,17 @@ final class LiveViewModel: ObservableObject {
             }
 
             let (drivers, positions, newIntervals, newLaps, stints) = try await (driverData, positionData, intervalData, lapData, stintData)
-            mergeIntervals(newIntervals)
-            mergeLaps(newLaps)
+            guard session?.sessionKey == key else { return }
+            driverCache = drivers
+            dataCache.merge(positions: positions)
+            dataCache.merge(intervals: newIntervals)
+            dataCache.merge(laps: newLaps)
             rows = TimingEngine.build(
-                drivers: drivers, positions: positions,
-                intervals: Array(intervalCache.values), laps: Array(lapCache.values), stints: stints
+                drivers: drivers, positions: Array(dataCache.positions),
+                intervals: Array(dataCache.intervals.values), laps: Array(dataCache.laps.values), stints: stints
             )
             lastUpdated = Date()
-            lastDataDate = [positions.map(\.date).max(), lastIntervalDate, lastLapDate]
+            lastDataDate = [dataCache.lastPositionDate, dataCache.lastIntervalDate, dataCache.lastLapDate]
                 .compactMap { $0 }.max()
             errorMessage = nil
             await syncLiveActivity()
@@ -270,10 +284,8 @@ final class LiveViewModel: ObservableObject {
     }
 
     private func resetCache() {
-        intervalCache.removeAll()
-        lapCache.removeAll()
-        lastIntervalDate = nil
-        lastLapDate = nil
+        dataCache.reset()
+        driverCache = []
     }
 
     private func restore(_ snapshot: LiveSnapshot) {
@@ -282,16 +294,14 @@ final class LiveViewModel: ObservableObject {
         meetings = snapshot.meetings
         sessions = snapshot.sessions
         rebuildWeekends()
+        dataCache.restore(snapshot)
         rows = snapshot.rows
-        messages = snapshot.messages
-        teamRadio = snapshot.teamRadio ?? []
-        weather = snapshot.weather
+        messages = dataCache.sortedRaceControl
+        teamRadio = dataCache.sortedTeamRadio
+        weather = dataCache.weather
+        driverCache = snapshot.rows.map(\.driver)
         lastUpdated = snapshot.lastUpdated
         lastDataDate = snapshot.lastDataDate
-        intervalCache = Dictionary(uniqueKeysWithValues: snapshot.intervals.map { ($0.driverNumber, $0) })
-        lapCache = Dictionary(uniqueKeysWithValues: snapshot.laps.map { ($0.driverNumber, $0) })
-        lastIntervalDate = intervalCache.values.map(\.date).max()
-        lastLapDate = lapCache.values.compactMap(\.dateStart).max()
     }
 
     private func syncLiveActivity() async {
@@ -305,6 +315,7 @@ final class LiveViewModel: ObservableObject {
             return
         }
         guard let session, !rows.isEmpty else {
+            await LiveActivityController.stop()
             liveActivityStatus = "有计时数据后将自动开启实时活动。"
             return
         }
@@ -315,26 +326,20 @@ final class LiveViewModel: ObservableObject {
         guard let session, let lastUpdated else { return }
         let snapshot = LiveSnapshot(
             session: session, sessions: sessions, meetings: meetings, meeting: meeting, rows: rows, messages: messages,
-            weather: weather, intervals: Array(intervalCache.values), laps: Array(lapCache.values),
-            lastUpdated: lastUpdated, lastDataDate: lastDataDate, teamRadio: teamRadio
+            weather: weather, intervals: Array(dataCache.intervals.values), laps: Array(dataCache.laps.values),
+            lastUpdated: lastUpdated, lastDataDate: lastDataDate, teamRadio: teamRadio,
+            positions: Array(dataCache.positions)
         )
         try? await cacheStore.save(snapshot)
     }
 
-    private func mergeIntervals(_ values: [IntervalUpdate]) {
-        for value in values {
-            if let old = intervalCache[value.driverNumber], old.date > value.date { continue }
-            intervalCache[value.driverNumber] = value
-        }
-        lastIntervalDate = intervalCache.values.map(\.date).max() ?? lastIntervalDate
+    private func loadDrivers(_ key: Int) async throws -> [OpenF1Driver] {
+        if !driverCache.isEmpty { return driverCache }
+        return try await client.openF1("drivers", query: OpenF1Query.session(key))
     }
 
-    private func mergeLaps(_ values: [LapUpdate]) {
-        for value in values {
-            let date = value.dateStart ?? .distantPast
-            if let old = lapCache[value.driverNumber], (old.dateStart ?? .distantPast) > date { continue }
-            lapCache[value.driverNumber] = value
-        }
-        lastLapDate = lapCache.values.compactMap(\.dateStart).max() ?? lastLapDate
+    private func loadMeeting(_ key: Int) async -> [OpenF1Meeting]? {
+        if meeting?.meetingKey == key { return nil }
+        return try? await client.openF1("meetings", query: OpenF1Query.meeting(key))
     }
 }

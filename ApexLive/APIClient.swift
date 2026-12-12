@@ -107,6 +107,16 @@ enum OpenF1Query {
         [URLQueryItem(name: "session_key", value: String(key))]
     }
 
+    static func meeting(_ key: Int) -> [URLQueryItem] {
+        [URLQueryItem(name: "meeting_key", value: String(key))]
+    }
+
+    static func sinceMeeting(_ field: String, _ date: Date, meetingKey: Int) -> [URLQueryItem] {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return meeting(meetingKey) + [URLQueryItem(name: "\(field)>=", value: formatter.string(from: date))]
+    }
+
     static func since(_ field: String, _ date: Date, sessionKey: Int) -> [URLQueryItem] {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]

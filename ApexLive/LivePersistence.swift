@@ -1,7 +1,7 @@
 import Foundation
 
 struct LiveSnapshot: Codable {
-    static let currentVersion = 4
+    static let currentVersion = 5
 
     let version: Int
     let session: OpenF1Session
@@ -16,12 +16,13 @@ struct LiveSnapshot: Codable {
     let lastUpdated: Date
     let lastDataDate: Date?
     let teamRadio: [TeamRadioMessage]?
+    let positions: [PositionUpdate]?
 
     init(
         session: OpenF1Session, sessions: [OpenF1Session], meetings: [OpenF1Meeting] = [], meeting: OpenF1Meeting? = nil, rows: [LeaderboardEntry],
         messages: [RaceControlMessage], weather: WeatherSample?,
         intervals: [IntervalUpdate], laps: [LapUpdate],
-        lastUpdated: Date, lastDataDate: Date?, teamRadio: [TeamRadioMessage]? = nil
+        lastUpdated: Date, lastDataDate: Date?, teamRadio: [TeamRadioMessage]? = nil, positions: [PositionUpdate]? = nil
     ) {
         version = Self.currentVersion
         self.session = session
@@ -36,6 +37,7 @@ struct LiveSnapshot: Codable {
         self.lastUpdated = lastUpdated
         self.lastDataDate = lastDataDate
         self.teamRadio = teamRadio
+        self.positions = positions
     }
 }
 

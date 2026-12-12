@@ -180,7 +180,7 @@ struct WeekendHeader: View {
             }
 
             Text(weekend.title)
-                .font(.system(size: 30, weight: .black, design: .rounded))
+                .font(.system(size: 26, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.timingWhite)
                 .minimumScaleFactor(0.8).lineLimit(2)
 
@@ -230,7 +230,7 @@ struct WeekendHeader: View {
                 .padding(.leading, 150)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
