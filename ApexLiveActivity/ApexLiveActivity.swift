@@ -12,46 +12,46 @@ struct ApexLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(context.state.sessionName).font(.headline)
-                        Text(context.state.circuitName).font(.caption2).lineLimit(1)
+                    HStack(alignment: .top, spacing: 7) {
+                        Image(systemName: "flag.checkered")
+                            .font(.caption.weight(.bold)).foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(context.state.circuitName)
+                                .font(.caption.weight(.semibold)).lineLimit(1)
+                            Text(context.state.sessionName)
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Label(context.state.isLive ? "直播" : "已结束", systemImage: "circle.fill")
-                        .font(.caption).foregroundStyle(context.state.isLive ? .red : .secondary)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    if let leader = context.state.drivers.first {
-                        HStack {
-                            Text("P1").font(.title3.weight(.black))
-                            Text(leader.code).font(.title2.weight(.black))
-                            Text(leader.chineseName).font(.caption).lineLimit(1)
-                        }
-                    }
+                    ActivityStatusPill(isLive: context.state.isLive)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 12) {
-                        ForEach(context.state.drivers.dropFirst().prefix(3)) { driver in
-                            HStack(spacing: 4) {
-                                Text("\(driver.position)").font(.caption2)
-                                Text(driver.code).font(.caption.weight(.bold))
-                                Text(driver.gap).font(.caption2.monospacedDigit())
-                            }
+                    HStack(spacing: 8) {
+                        ForEach(context.state.drivers.prefix(3)) { driver in
+                            IslandDriverCard(driver: driver)
                         }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 7)
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
-                    Circle().fill(context.state.isLive ? Color.red : Color.gray).frame(width: 6, height: 6)
-                    Text("P1 \(context.state.drivers.first?.code ?? "—")").font(.caption2.weight(.bold))
+                    Circle().fill(context.state.isLive ? Color.red : Color.gray)
+                        .frame(width: 5, height: 5)
+                    Text("P1 \(context.state.drivers.first?.code ?? "—")")
+                        .font(.caption2.weight(.bold)).lineLimit(1)
                 }
             } compactTrailing: {
-                Text(context.state.drivers.dropFirst().first?.gap ?? context.state.sessionName)
-                    .font(.caption2.monospacedDigit()).lineLimit(1)
+                if let second = context.state.drivers.dropFirst().first {
+                    Text("P2 \(second.gap)")
+                        .font(.caption2.monospacedDigit()).lineLimit(1)
+                } else {
+                    Text(context.state.isLive ? "LIVE" : "END")
+                        .font(.caption2.weight(.semibold))
+                }
             } minimal: {
-                Text(context.state.drivers.first?.code ?? "F1").font(.caption2.weight(.black))
+                Text(context.state.drivers.first?.code ?? "F1")
+                    .font(.caption2.weight(.black)).lineLimit(1)
             }
             .keylineTint(Color(red: 1.0, green: 0.188, blue: 0.290))
         }
@@ -63,43 +63,110 @@ private struct LockScreenActivityView: View {
     let state: ApexLiveActivityAttributes.ContentState
 
     var body: some View {
-        VStack(spacing: 9) {
-            HStack {
+        VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.sessionName).font(.headline)
-                    Text(state.circuitName).font(.caption).foregroundStyle(.secondary)
+                    Text(state.circuitName)
+                        .font(.subheadline.weight(.bold)).lineLimit(1)
+                    Text(state.sessionName)
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer()
-                Label(state.isLive ? "直播中" : "已结束", systemImage: "circle.fill")
-                    .font(.caption.weight(.bold)).foregroundStyle(state.isLive ? .red : .secondary)
+                Spacer(minLength: 6)
+                ActivityStatusPill(isLive: state.isLive)
             }
 
-            ForEach(state.drivers) { driver in
-                HStack(spacing: 9) {
-                    Text("\(driver.position)").font(.system(size: 17, weight: .black, design: .rounded))
-                        .frame(width: 20)
-                    RoundedRectangle(cornerRadius: 1).fill(Color(activityHex: driver.teamColor))
-                        .frame(width: 3, height: 22)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(driver.code).font(.subheadline.weight(.heavy))
-                        Text(driver.chineseName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                    Text(driver.tyre).font(.caption2).foregroundStyle(.secondary)
-                    Text(driver.gap).font(.subheadline.monospacedDigit().weight(.semibold))
-                        .frame(minWidth: 66, alignment: .trailing)
+            VStack(spacing: 6) {
+                ForEach(state.drivers.prefix(3)) { driver in
+                    LockScreenDriverRow(driver: driver)
                 }
             }
 
             HStack {
-                Text("Apex Live · 前五名")
+                Text("前三名 · Apex Live")
                 Spacer()
                 Text("更新 \(state.updatedAt.formatted(date: .omitted, time: .shortened))")
             }
             .font(.caption2).foregroundStyle(.secondary)
         }
-        .padding(14)
+        .padding(12)
+        .background(
+            Color.white.opacity(0.055),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
         .foregroundStyle(.white)
+    }
+}
+
+@available(iOS 16.1, *)
+private struct LockScreenDriverRow: View {
+    let driver: ApexLiveActivityAttributes.ActivityDriver
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("P\(driver.position)")
+                .font(.system(size: 14, weight: .black, design: .rounded))
+                .frame(width: 24, alignment: .leading)
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(Color(activityHex: driver.teamColor))
+                .frame(width: 3, height: 25)
+            Text(driver.code)
+                .font(.subheadline.weight(.heavy))
+                .frame(width: 38, alignment: .leading)
+            Text(driver.chineseName)
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 2)
+            Text(driver.tyre)
+                .font(.caption2).foregroundStyle(.secondary)
+                .frame(width: 34).lineLimit(1).minimumScaleFactor(0.8)
+            Text(driver.gap)
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .frame(width: 64, alignment: .trailing)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(driver.position) 名，\(driver.chineseName)，\(driver.gap)，\(driver.tyre)")
+    }
+}
+
+@available(iOS 16.1, *)
+private struct IslandDriverCard: View {
+    let driver: ApexLiveActivityAttributes.ActivityDriver
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("P\(driver.position)")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text(driver.code)
+                .font(.headline.weight(.heavy)).lineLimit(1)
+            Text(driver.gap)
+                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(
+            Color.white.opacity(0.065),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+    }
+}
+
+@available(iOS 16.1, *)
+private struct ActivityStatusPill: View {
+    let isLive: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle().fill(isLive ? Color.red : Color.gray).frame(width: 5, height: 5)
+            Text(isLive ? "直播中" : "已结束")
+                .font(.caption2.weight(.semibold))
+        }
+        .foregroundStyle(isLive ? Color.red : Color.secondary)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background((isLive ? Color.red : Color.gray).opacity(0.14), in: Capsule())
     }
 }
 

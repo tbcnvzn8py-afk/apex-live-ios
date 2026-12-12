@@ -30,7 +30,7 @@ struct SettingsView: View {
                         if let status = model.liveActivityStatus {
                             Text(status).font(.caption).foregroundStyle(Color.pitGrey)
                         }
-                        Text("显示当前场次前五名、差距和轮胎。排名随 App 数据更新；iOS 后台可能暂停刷新，本版本不使用远程推送。")
+                        Text("锁屏通知页与灵动岛精简显示前三名、差距和轮胎，避免信息挤压。排名随 App 数据更新；iOS 后台可能暂停刷新，本版本不使用远程推送。")
                             .font(.caption).foregroundStyle(Color.pitGrey)
                     } else {
                         Text("实时活动需要 iOS 16.1 或更高版本。")
