@@ -78,7 +78,7 @@ private struct TrackPositionCanvas: View {
                 context.fill(circle, with: .color(color))
                 context.stroke(circle, with: .color(.white.opacity(0.9)), lineWidth: 1)
                 context.draw(
-                    Text(row.driver.nameAcronym).font(.system(size: 8, weight: .bold)).foregroundStyle(.white),
+                    Text(row.driver.nameAcronym).font(.system(size: 8, weight: .bold)).foregroundColor(.white),
                     at: CGPoint(x: point.x, y: point.y - 13), anchor: .center
                 )
             }
