@@ -3,6 +3,7 @@ import SwiftUI
 struct LeaderboardRow: View {
     let entry: LeaderboardEntry
     var isFavorite = false
+    var warningCount = 0
 
     var body: some View {
         VStack(spacing: 7) {
@@ -55,6 +56,12 @@ struct LeaderboardRow: View {
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(Color.timingWhite)
                     }
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text("警告 \(warningCount)")
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(warningCount > 0 ? Color.yellow : Color.pitGrey)
                 }
             }
 
@@ -89,7 +96,7 @@ struct LeaderboardRow: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，头车差距 \(TimingFormat.gap(entry.gapToLeader, position: entry.position))，前车差距 \(TimingFormat.intervalValue(entry.interval))，\(TimingFormat.compound(entry.stint?.compound))")
+        .accessibilityLabel("第 \(entry.position) 名，\(entry.driver.chineseName)，\(entry.driver.teamChineseName)，头车差距 \(TimingFormat.gap(entry.gapToLeader, position: entry.position))，前车差距 \(TimingFormat.intervalValue(entry.interval))，\(TimingFormat.compound(entry.stint?.compound))，赛会警告 \(warningCount) 次")
         .accessibilityHint("双击查看圈速、轮胎和进站详情")
     }
 }

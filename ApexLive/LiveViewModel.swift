@@ -15,6 +15,7 @@ final class LiveViewModel: ObservableObject {
     }
     @Published private(set) var rows: [LeaderboardEntry] = []
     @Published private(set) var messages: [RaceControlMessage] = []
+    @Published private(set) var warningSummaries: [Int: DriverWarningSummary] = [:]
     @Published private(set) var teamRadio: [TeamRadioMessage] = []
     @Published private(set) var weather: WeatherSample?
     @Published private(set) var isLoading = false
@@ -166,6 +167,7 @@ final class LiveViewModel: ObservableObject {
             if let controls {
                 dataCache.merge(raceControl: controls)
                 messages = dataCache.sortedRaceControl
+                warningSummaries = RaceControlAnalyzer.summaries(messages)
                 if lastUpdated == nil { lastUpdated = Date() }
             }
             if let radioMessages {
@@ -222,6 +224,7 @@ final class LiveViewModel: ObservableObject {
         model.meeting = UITestData.meeting
         model.rows = UITestData.liveRows
         model.messages = UITestData.messages
+        model.warningSummaries = RaceControlAnalyzer.summaries(model.messages)
         model.weather = UITestData.weather
         model.lastUpdated = Date()
         model.lastDataDate = Date()
@@ -276,6 +279,7 @@ final class LiveViewModel: ObservableObject {
         meeting = nil
         rows = []
         messages = []
+        warningSummaries = [:]
         teamRadio = []
         weather = nil
         lastUpdated = nil
@@ -297,6 +301,7 @@ final class LiveViewModel: ObservableObject {
         dataCache.restore(snapshot)
         rows = snapshot.rows
         messages = dataCache.sortedRaceControl
+        warningSummaries = RaceControlAnalyzer.summaries(messages)
         teamRadio = dataCache.sortedTeamRadio
         weather = dataCache.weather
         driverCache = snapshot.rows.map(\.driver)

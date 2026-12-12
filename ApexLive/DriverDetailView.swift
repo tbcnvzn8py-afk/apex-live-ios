@@ -6,6 +6,10 @@ struct DriverDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: LiveViewModel
 
+    private var warnings: DriverWarningSummary {
+        model.warningSummaries[entry.driver.driverNumber] ?? DriverWarningSummary()
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -35,6 +39,15 @@ struct DriverDetailView: View {
                         DetailLine(title: "S2 第二段", value: TimingFormat.sector(entry.lap?.durationSector2))
                         DetailLine(title: "S3 第三段", value: TimingFormat.sector(entry.lap?.durationSector3))
                         DetailLine(title: "本圈尾速", value: entry.lap?.stSpeed.map { "\($0) km/h" } ?? "—")
+                    }
+                    .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
+
+                    VStack(spacing: 0) {
+                        DetailLine(title: "本比赛周赛会警告", value: "\(warnings.total) 次")
+                        DetailLine(title: "超出赛道限制", value: "\(warnings.trackLimits)")
+                        DetailLine(title: "黑白旗／蓝旗", value: "\(warnings.flags)")
+                        DetailLine(title: "调查／记录", value: "\(warnings.investigations)")
+                        DetailLine(title: "赛会处罚", value: "\(warnings.penalties)")
                     }
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
 

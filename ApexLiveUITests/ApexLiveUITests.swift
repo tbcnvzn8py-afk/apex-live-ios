@@ -37,7 +37,7 @@ final class ApexLiveUITests: XCTestCase {
     }
 
     func testTimingGapsLayout() throws {
-        app.staticTexts["实时计时"].firstMatch.tap()
+        app.staticTexts["计时"].firstMatch.tap()
         let leader = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '头车差距 +1.672'")).firstMatch
         let ahead = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '前车差距 +0.429'")).firstMatch
         XCTAssertTrue(leader.waitForExistence(timeout: 10))
@@ -48,7 +48,7 @@ final class ApexLiveUITests: XCTestCase {
     }
 
     func testChineseRaceControlLayout() throws {
-        app.staticTexts["赛会消息"].firstMatch.tap()
+        app.staticTexts["赛会"].firstMatch.tap()
         require("中文")
         require("63 号车（RUS）被处以 5 秒罚时。")
         app.staticTexts["对照"].firstMatch.tap()

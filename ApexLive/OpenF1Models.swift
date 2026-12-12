@@ -144,6 +144,14 @@ struct LapUpdate: Codable, Hashable {
     let isPitOutLap: Bool?
 }
 
+struct LocationUpdate: Codable, Hashable {
+    let date: Date
+    let driverNumber: Int
+    let x: Double
+    let y: Double
+    let z: Double?
+}
+
 struct Stint: Codable, Hashable {
     let driverNumber: Int
     let stintNumber: Int

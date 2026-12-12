@@ -39,10 +39,11 @@ struct LiveView: View {
                     }
 
                     Picker("直播内容", selection: $page) {
-                        Text("实时计时").tag(0)
-                        Text("比赛结果").tag(2)
-                        Text("赛会消息").tag(1)
+                        Text("计时").tag(0)
+                        Text("结果").tag(2)
+                        Text("赛会").tag(1)
                         Text("TR").tag(3)
+                        Text("地图").tag(4)
                     }
                     .pickerStyle(.segmented)
                     .padding(16)
@@ -56,8 +57,12 @@ struct LiveView: View {
                         )
                     } else if page == 2 {
                         WeekendResultsView(race: matchingRace, sessions: model.currentWeekend?.sessions ?? [])
-                    } else {
+                    } else if page == 3 {
                         TeamRadioList(messages: model.teamRadio, drivers: model.rows.map(\.driver))
+                    } else if let session = model.session {
+                        TrackPositionView(session: session, rows: model.rows)
+                    } else {
+                        EmptyState(title: "暂无赛道位置", message: "场次加载后即可查看公开坐标地图。")
                     }
 
                     DataFooter(
@@ -147,7 +152,10 @@ struct LiveView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(visibleRows) { entry in
                         Button { selectedEntry = entry } label: {
-                            LeaderboardRow(entry: entry, isFavorite: model.isFavorite(entry.driver.driverNumber))
+                            LeaderboardRow(
+                            entry: entry, isFavorite: model.isFavorite(entry.driver.driverNumber),
+                            warningCount: model.warningSummaries[entry.driver.driverNumber]?.total ?? 0
+                        )
                         }
                         .buttonStyle(.plain)
                         Divider().overlay(Color.white.opacity(0.07)).padding(.leading, 76)
