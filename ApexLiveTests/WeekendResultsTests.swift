@@ -69,4 +69,29 @@ final class WeekendResultsTests: XCTestCase {
         XCTAssertFalse(race.isFinished(at: during))
         XCTAssertTrue(race.isFinished(at: race.startDate!.addingTimeInterval(4 * 3600)))
     }
+
+    func testPreSeasonTestingWeekendIsIncludedWithAllDays() throws {
+        let testingMeeting = OpenF1Meeting(
+            meetingKey: 1309, meetingName: "Pre-Season Testing", meetingOfficialName: nil,
+            countryCode: "BRN", countryName: "Bahrain", countryFlag: nil,
+            circuitKey: 63, circuitShortName: "Sakhir", circuitType: "Permanent",
+            circuitInfoURL: nil, circuitImage: nil
+        )
+        let days = ["Day 1", "Day 2", "Day 3"].enumerated().map { index, name in
+            OpenF1Session(
+                sessionKey: 100 + index, sessionType: "Practice", sessionName: name,
+                dateStart: Date.fromRace(date: "2027-02-2\(4 + index)", time: "04:00:00Z")!,
+                dateEnd: Date.fromRace(date: "2027-02-2\(4 + index)", time: "12:00:00Z")!,
+                meetingKey: 1309, circuitKey: 63, circuitShortName: "Sakhir",
+                countryCode: "BRN", countryName: "Bahrain", location: "Sakhir", year: 2027, isCancelled: false
+            )
+        }
+        let weekend = RaceWeekend(meeting: testingMeeting, sessions: days)
+        XCTAssertTrue(weekend.isTesting)
+        XCTAssertEqual(weekend.year, 2027)
+        XCTAssertEqual(weekend.title, "巴林国际赛车场季前测试")
+        XCTAssertEqual(weekend.sessions.count, 3)
+        XCTAssertEqual(weekend.representativeSession?.sessionName, "Day 1")
+        XCTAssertEqual(weekend.sessions.first?.localizedName, "第 1 天")
+    }
 }

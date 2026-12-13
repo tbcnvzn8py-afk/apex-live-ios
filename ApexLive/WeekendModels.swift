@@ -10,7 +10,13 @@ struct RaceWeekend: Identifiable, Hashable {
     }
 
     var id: Int { meeting?.meetingKey ?? sessions.first?.meetingKey ?? 0 }
+    var isTesting: Bool {
+        if meeting?.meetingName.uppercased().contains("TESTING") == true { return true }
+        return sessions.contains { $0.sessionName.hasPrefix("Day ") }
+            && !sessions.contains { $0.sessionName == "Race" || $0.sessionName == "Qualifying" }
+    }
     var title: String {
+        if isTesting { return "\(circuitChineseName)季前测试" }
         if let name = meeting?.meetingName { return F1Localization.grandPrix(name) }
         return (sessions.first?.countryChinese ?? "F1") + "大奖赛"
     }

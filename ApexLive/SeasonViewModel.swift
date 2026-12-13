@@ -11,6 +11,7 @@ final class SeasonViewModel: ObservableObject {
 
     private let client = APIClient()
     private var hasLoaded = false
+    private var lastLoadedAt: Date?
 
     var nextRace: Race? {
         races.first { ($0.estimatedEndDate ?? .distantPast) > Date() }
@@ -24,12 +25,14 @@ final class SeasonViewModel: ObservableObject {
         model.constructors = UITestData.constructorStandings
         model.season = "2026"
         model.hasLoaded = true
+        model.lastLoadedAt = Date()
         return model
     }
     #endif
 
     func loadIfNeeded() {
-        guard !hasLoaded, !isLoading else { return }
+        guard !isLoading else { return }
+        if hasLoaded, let lastLoadedAt, Date().timeIntervalSince(lastLoadedAt) < 6 * 3600 { return }
         Task { await load() }
     }
 
@@ -37,15 +40,20 @@ final class SeasonViewModel: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
+        let nextYear = Calendar.current.component(.year, from: Date()) + 1
         async let calendar: CalendarResponse? = try? await client.jolpica("current.json")
+        async let nextCalendar: CalendarResponse? = try? await client.jolpica("\(nextYear).json")
         async let driverResult: DriverStandingsResponse? = try? await client.jolpica("current/driverstandings.json")
         async let constructorResult: ConstructorStandingsResponse? = try? await client.jolpica("current/constructorstandings.json")
-        let (calendarData, driverData, constructorData) = await (calendar, driverResult, constructorResult)
+        let (calendarData, nextCalendarData, driverData, constructorData) = await (calendar, nextCalendar, driverResult, constructorResult)
 
-        if let calendarData {
-            races = calendarData.MRData.RaceTable.Races.sorted {
-                ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture)
-            }
+        let currentRaces = calendarData?.MRData.RaceTable.Races ?? []
+        let nextRaces = nextCalendarData?.MRData.RaceTable.Races ?? []
+        if !nextRaces.isEmpty, currentRaces.isEmpty || currentRaces.allSatisfy({ $0.isFinished() }) {
+            races = nextRaces.sorted { ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture) }
+            season = nextCalendarData?.MRData.RaceTable.season ?? String(nextYear)
+        } else if let calendarData {
+            races = currentRaces.sorted { ($0.startDate ?? .distantFuture) < ($1.startDate ?? .distantFuture) }
             season = calendarData.MRData.RaceTable.season
         }
         if let driverData {
@@ -55,12 +63,13 @@ final class SeasonViewModel: ObservableObject {
             constructors = constructorData.MRData.StandingsTable.StandingsLists.first?.ConstructorStandings ?? []
         }
 
-        let successCount = [calendarData != nil, driverData != nil, constructorData != nil].filter { $0 }.count
+        let successCount = [calendarData != nil || nextCalendarData != nil, driverData != nil, constructorData != nil].filter { $0 }.count
         if successCount == 0 {
             errorMessage = "赛季服务暂时不可用，请稍后重试。"
             return
         }
         hasLoaded = true
+        lastLoadedAt = Date()
         errorMessage = successCount == 3 ? nil : "部分赛季数据未能更新，其余内容仍可使用。"
     }
 }

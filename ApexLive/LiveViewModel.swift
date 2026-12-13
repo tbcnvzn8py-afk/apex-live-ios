@@ -50,6 +50,7 @@ final class LiveViewModel: ObservableObject {
     private let defaults: UserDefaults
     private let cacheStore: LiveCacheStore
     private var hasStarted = false
+    private var lastSeasonCalendarLoad: Date?
     private var pollTask: Task<Void, Never>?
     private var pendingRefresh = false
     private var dataCache = LiveDataCache()
@@ -77,8 +78,8 @@ final class LiveViewModel: ObservableObject {
         }
         do {
             async let latest: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "session_key", value: "latest")])
-            async let season: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
-            async let meetingList: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "year", value: String(Calendar.current.component(.year, from: Date())))])
+            async let season: [OpenF1Session] = loadSeasonSessions()
+            async let meetingList: [OpenF1Meeting] = loadSeasonMeetings()
             let (latestData, seasonData, meetingListData) = try await (latest, season, meetingList)
             var available = seasonData.filter { $0.isCancelled != true }
             if available.isEmpty {
@@ -87,7 +88,8 @@ final class LiveViewModel: ObservableObject {
                 available = previous.filter { $0.isCancelled != true }
             }
             sessions = available.sorted { $0.dateStart > $1.dateStart }
-            meetings = meetingListData ?? meetings
+            meetings = meetingListData
+            lastSeasonCalendarLoad = Date()
             rebuildWeekends()
             let preferredKey = session?.sessionKey
             let chosen = sessions.first(where: { $0.sessionKey == preferredKey }) ?? latestData.first ?? sessions.first ?? session
@@ -255,7 +257,10 @@ final class LiveViewModel: ObservableObject {
             while !Task.isCancelled {
                 let seconds = UInt64(session?.isLive() == true ? liveRefreshInterval : 300)
                 try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
-                if !Task.isCancelled, hasStarted { await refresh() }
+                if !Task.isCancelled, hasStarted {
+                    if session?.isLive() != true { await refreshSeasonCalendar() }
+                    await refresh()
+                }
             }
         }
     }
@@ -336,6 +341,44 @@ final class LiveViewModel: ObservableObject {
             positions: Array(dataCache.positions)
         )
         try? await cacheStore.save(snapshot)
+    }
+
+    func refreshSeasonCalendar(force: Bool = false) async {
+        if !force, let lastSeasonCalendarLoad, Date().timeIntervalSince(lastSeasonCalendarLoad) < 6 * 3600 { return }
+        async let sessionData = loadSeasonSessions()
+        async let meetingData = loadSeasonMeetings()
+        do {
+            let (available, meetingList) = try await (sessionData, meetingData)
+            let filtered = available.filter { $0.isCancelled != true }
+            guard !filtered.isEmpty else { return }
+            sessions = filtered.sorted { $0.dateStart > $1.dateStart }
+            if !meetingList.isEmpty { meetings = meetingList }
+            lastSeasonCalendarLoad = Date()
+            rebuildWeekends()
+        } catch {
+            // 保留已显示的赛历，等待下一次自动更新。
+        }
+    }
+
+    private func loadSeasonSessions() async throws -> [OpenF1Session] {
+        let year = Calendar.current.component(.year, from: Date())
+        async let current: [OpenF1Session] = client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(year))])
+        async let next: [OpenF1Session]? = try? await client.openF1("sessions", query: [URLQueryItem(name: "year", value: String(year + 1))])
+        let currentData = try await current
+        let nextData = await next ?? []
+        var seen = Set<Int>()
+        return (currentData + nextData).filter { seen.insert($0.sessionKey).inserted }
+    }
+
+    private func loadSeasonMeetings() async -> [OpenF1Meeting] {
+        let year = Calendar.current.component(.year, from: Date())
+        async let current: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "year", value: String(year))])
+        async let next: [OpenF1Meeting]? = try? await client.openF1("meetings", query: [URLQueryItem(name: "year", value: String(year + 1))])
+        let currentData = await current ?? []
+        let nextData = await next ?? []
+        let combined = currentData + nextData
+        var seen = Set<Int>()
+        return combined.filter { seen.insert($0.meetingKey).inserted }
     }
 
     private func loadDrivers(_ key: Int) async throws -> [OpenF1Driver] {

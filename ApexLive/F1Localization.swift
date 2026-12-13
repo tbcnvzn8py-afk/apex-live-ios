@@ -49,7 +49,8 @@ enum F1Localization {
             ("josé carlos pace", "英特拉格斯赛道"), ("interlagos", "英特拉格斯赛道"),
             ("las vegas", "拉斯维加斯街道赛道"), ("lusail", "卢赛尔国际赛道"),
             ("losail", "卢赛尔国际赛道"), ("yas marina", "亚斯码头赛道"),
-            ("bahrain", "巴林国际赛车场"), ("jeddah", "吉达滨海赛道"), ("imola", "伊莫拉赛道")
+            ("bahrain", "巴林国际赛车场"), ("sakhir", "巴林国际赛车场"),
+            ("jeddah", "吉达滨海赛道"), ("imola", "伊莫拉赛道")
         ]
         return names.first(where: { key.contains($0.0) })?.1 ?? name
     }

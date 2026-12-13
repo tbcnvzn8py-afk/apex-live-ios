@@ -49,7 +49,7 @@ struct ContentView: View {
         TabView {
             LiveView()
                 .tabItem { Label("直播", systemImage: "antenna.radiowaves.left.and.right") }
-            CalendarView()
+            UnifiedCalendarView()
                 .tabItem { Label("赛程", systemImage: "calendar") }
             StandingsView()
                 .tabItem { Label("积分", systemImage: "trophy") }

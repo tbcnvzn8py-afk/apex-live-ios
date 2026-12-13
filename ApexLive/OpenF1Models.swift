@@ -21,7 +21,8 @@ struct OpenF1Session: Identifiable, Codable, Hashable {
             "Practice 1": "第一次练习赛", "Practice 2": "第二次练习赛",
             "Practice 3": "第三次练习赛", "Qualifying": "排位赛",
             "Sprint Qualifying": "冲刺排位赛", "Sprint Shootout": "冲刺排位赛",
-            "Sprint": "冲刺赛", "Race": "正赛"
+            "Sprint": "冲刺赛", "Race": "正赛",
+            "Day 1": "第 1 天", "Day 2": "第 2 天", "Day 3": "第 3 天"
         ]
         return names[sessionName] ?? sessionName
     }
