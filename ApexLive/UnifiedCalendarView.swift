@@ -37,7 +37,7 @@ struct UnifiedCalendarView: View {
         return grouped.keys.sorted().map { key in
             let weekends = grouped[key] ?? []
             return WeekendMonth(
-                id: key, title: weekends.first?.dateStart.map(TimingFormat.monthTitle) ?? "时间待定",
+                id: key, title: weekends.first.map { TimingFormat.monthTitle($0.dateStart) } ?? "时间待定",
                 weekends: weekends
             )
         }
