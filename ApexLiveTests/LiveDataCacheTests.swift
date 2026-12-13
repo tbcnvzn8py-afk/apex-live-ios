@@ -56,4 +56,28 @@ final class LiveDataCacheTests: XCTestCase {
         XCTAssertEqual(restored.lastPositionDate, second)
         XCTAssertEqual(restored.weather?.trackTemperature, 26)
     }
+
+    func testSnapshotRestoreToleratesDuplicateKeys() {
+        let first = Date(timeIntervalSince1970: 100)
+        let second = Date(timeIntervalSince1970: 200)
+        let session = OpenF1Session(sessionKey: 1, sessionType: "Race", sessionName: "Race", dateStart: first, dateEnd: second, meetingKey: 1, circuitKey: 1, circuitShortName: "Monza", countryCode: "IT", countryName: "Italy", location: "Monza", year: 2026, isCancelled: false)
+        let oldInterval = IntervalUpdate(date: first, driverNumber: 4, gapToLeader: NumberOrString(number: 4), interval: nil)
+        let newInterval = IntervalUpdate(date: second, driverNumber: 4, gapToLeader: NumberOrString(number: 2), interval: nil)
+        let oldLap = LapUpdate(driverNumber: 4, lapNumber: 1, dateStart: first, lapDuration: 90, durationSector1: nil, durationSector2: nil, durationSector3: nil, i1Speed: nil, i2Speed: nil, stSpeed: nil, isPitOutLap: false)
+        let newLap = LapUpdate(driverNumber: 4, lapNumber: 2, dateStart: second, lapDuration: 89, durationSector1: nil, durationSector2: nil, durationSector3: nil, i1Speed: nil, i2Speed: nil, stSpeed: nil, isPitOutLap: false)
+        let control = RaceControlMessage(sessionKey: 1, date: first, driverNumber: 4, lapNumber: nil, category: "Flag", flag: "BLUE", scope: nil, message: "BLUE FLAG")
+        let radio = TeamRadioMessage(meetingKey: 1, sessionKey: 1, date: first, driverNumber: 4, recordingURL: "https://example.com/radio.mp3")
+        let snapshot = LiveSnapshot(
+            session: session, sessions: [session], rows: [], messages: [control, control], weather: nil,
+            intervals: [oldInterval, newInterval, oldInterval], laps: [oldLap, newLap, oldLap],
+            lastUpdated: second, lastDataDate: second, teamRadio: [radio, radio]
+        )
+        var cache = LiveDataCache()
+        cache.restore(snapshot)
+        XCTAssertEqual(cache.intervals.count, 1)
+        XCTAssertEqual(cache.intervals[4]?.gapToLeader?.number, 2)
+        XCTAssertEqual(cache.laps[4]?.lapNumber, 2)
+        XCTAssertEqual(cache.raceControl.count, 1)
+        XCTAssertEqual(cache.teamRadio.count, 1)
+    }
 }

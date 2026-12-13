@@ -48,8 +48,17 @@ actor LiveCacheStore {
         if let fileURL {
             self.fileURL = fileURL
         } else {
-            let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            let manager = FileManager.default
+            let legacy = manager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("apex-live-snapshot-v1.json")
+            let shared = manager.containerURL(forSecurityApplicationGroupIdentifier: "group.com.minis.apexlive")
+            let directory = shared ?? legacy.deletingLastPathComponent()
             self.fileURL = directory.appendingPathComponent("apex-live-snapshot-v1.json")
+            if shared != nil, !manager.fileExists(atPath: self.fileURL.path),
+               manager.fileExists(atPath: legacy.path) {
+                try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
+                try? manager.copyItem(at: legacy, to: self.fileURL)
+            }
         }
     }
 

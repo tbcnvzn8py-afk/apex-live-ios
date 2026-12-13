@@ -51,16 +51,27 @@ struct LiveDataCache {
 
     mutating func merge(weather values: [WeatherSample]) {
         guard let latest = values.max(by: { $0.date < $1.date }) else { return }
-        if weather == nil || latest.date >= weather!.date { weather = latest }
+        if let current = weather, latest.date < current.date { return }
+        weather = latest
     }
 
     mutating func restore(_ snapshot: LiveSnapshot) {
         reset()
         positions = Set(snapshot.positions ?? [])
-        intervals = Dictionary(uniqueKeysWithValues: snapshot.intervals.map { ($0.driverNumber, $0) })
-        laps = Dictionary(uniqueKeysWithValues: snapshot.laps.map { ($0.driverNumber, $0) })
-        raceControl = Dictionary(uniqueKeysWithValues: snapshot.messages.map { ($0.id, $0) })
-        teamRadio = Dictionary(uniqueKeysWithValues: (snapshot.teamRadio ?? []).map { ($0.id, $0) })
+        intervals = snapshot.intervals.reduce(into: [:]) { result, value in
+            if let old = result[value.driverNumber], old.date > value.date { return }
+            result[value.driverNumber] = value
+        }
+        laps = snapshot.laps.reduce(into: [:]) { result, value in
+            if let old = result[value.driverNumber], (old.dateStart ?? .distantPast) > (value.dateStart ?? .distantPast) { return }
+            result[value.driverNumber] = value
+        }
+        raceControl = snapshot.messages.reduce(into: [:]) { result, value in
+            result[value.id] = value
+        }
+        teamRadio = (snapshot.teamRadio ?? []).reduce(into: [:]) { result, value in
+            result[value.id] = value
+        }
         weather = snapshot.weather
     }
 
