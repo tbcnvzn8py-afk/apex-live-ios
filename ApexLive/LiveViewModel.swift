@@ -16,6 +16,7 @@ final class LiveViewModel: ObservableObject {
     @Published private(set) var rows: [LeaderboardEntry] = []
     @Published private(set) var messages: [RaceControlMessage] = []
     @Published private(set) var warningSummaries: [Int: DriverWarningSummary] = [:]
+    @Published private(set) var weekendWarningSummaries: [Int: DriverWarningSummary] = [:]
     @Published private(set) var teamRadio: [TeamRadioMessage] = []
     @Published private(set) var weather: WeatherSample?
     @Published private(set) var isLoading = false
@@ -169,7 +170,7 @@ final class LiveViewModel: ObservableObject {
             if let controls {
                 dataCache.merge(raceControl: controls)
                 messages = dataCache.sortedRaceControl
-                warningSummaries = RaceControlAnalyzer.summaries(messages)
+                updateWarnings()
                 if lastUpdated == nil { lastUpdated = Date() }
             }
             if let radioMessages {
@@ -226,7 +227,7 @@ final class LiveViewModel: ObservableObject {
         model.meeting = UITestData.meeting
         model.rows = UITestData.liveRows
         model.messages = UITestData.messages
-        model.warningSummaries = RaceControlAnalyzer.summaries(model.messages)
+        model.updateWarnings()
         model.weather = UITestData.weather
         model.lastUpdated = Date()
         model.lastDataDate = Date()
@@ -280,11 +281,21 @@ final class LiveViewModel: ObservableObject {
         .sorted { $0.dateStart > $1.dateStart }
     }
 
+    private func updateWarnings() {
+        weekendWarningSummaries = RaceControlAnalyzer.summaries(messages)
+        guard let key = session?.sessionKey else {
+            warningSummaries = weekendWarningSummaries
+            return
+        }
+        warningSummaries = RaceControlAnalyzer.summaries(messages.filter { $0.sessionKey == key })
+    }
+
     private func clearContent() {
         meeting = nil
         rows = []
         messages = []
         warningSummaries = [:]
+        weekendWarningSummaries = [:]
         teamRadio = []
         weather = nil
         lastUpdated = nil
@@ -306,7 +317,7 @@ final class LiveViewModel: ObservableObject {
         dataCache.restore(snapshot)
         rows = snapshot.rows
         messages = dataCache.sortedRaceControl
-        warningSummaries = RaceControlAnalyzer.summaries(messages)
+        updateWarnings()
         teamRadio = dataCache.sortedTeamRadio
         weather = dataCache.weather
         driverCache = snapshot.rows.map(\.driver)

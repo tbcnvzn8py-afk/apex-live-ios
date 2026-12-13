@@ -154,7 +154,8 @@ struct LiveView: View {
                         Button { selectedEntry = entry } label: {
                             LeaderboardRow(
                             entry: entry, isFavorite: model.isFavorite(entry.driver.driverNumber),
-                            warningCount: model.warningSummaries[entry.driver.driverNumber]?.total ?? 0
+                            warningCount: model.warningSummaries[entry.driver.driverNumber]?.total ?? 0,
+                            deletedLapCount: model.warningSummaries[entry.driver.driverNumber]?.deletedLaps ?? 0
                         )
                         }
                         .buttonStyle(.plain)

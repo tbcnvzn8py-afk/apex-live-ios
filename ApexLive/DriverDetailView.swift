@@ -9,6 +9,9 @@ struct DriverDetailView: View {
     private var warnings: DriverWarningSummary {
         model.warningSummaries[entry.driver.driverNumber] ?? DriverWarningSummary()
     }
+    private var weekendWarnings: DriverWarningSummary {
+        model.weekendWarningSummaries[entry.driver.driverNumber] ?? DriverWarningSummary()
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,11 +46,14 @@ struct DriverDetailView: View {
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
 
                     VStack(spacing: 0) {
-                        DetailLine(title: "本比赛周赛会警告", value: "\(warnings.total) 次")
-                        DetailLine(title: "超出赛道限制", value: "\(warnings.trackLimits)")
-                        DetailLine(title: "黑白旗／蓝旗", value: "\(warnings.flags)")
+                        DetailLine(title: "当前场次正式警告", value: "\(warnings.total) 次")
+                        DetailLine(title: "赛道限制黑白旗", value: "\(warnings.trackLimits)")
+                        DetailLine(title: "本场圈速取消（不计警告）", value: "\(warnings.deletedLaps)")
+                        DetailLine(title: "其他黑白旗／蓝旗", value: "\(warnings.flags)")
                         DetailLine(title: "调查／记录", value: "\(warnings.investigations)")
                         DetailLine(title: "赛会处罚", value: "\(warnings.penalties)")
+                        DetailLine(title: "整周正式警告", value: "\(weekendWarnings.total) 次")
+                        DetailLine(title: "整周圈速取消", value: "\(weekendWarnings.deletedLaps)")
                     }
                     .background(Color.rubber, in: RoundedRectangle(cornerRadius: 14))
 

@@ -2,6 +2,7 @@ import Foundation
 
 struct DriverWarningSummary: Hashable {
     var trackLimits = 0
+    var deletedLaps = 0
     var flags = 0
     var investigations = 0
     var penalties = 0
@@ -12,6 +13,7 @@ struct DriverWarningSummary: Hashable {
         if flags > 0 { return "旗帜警告 \(flags)" }
         if investigations > 0 { return "调查 \(investigations)" }
         if penalties > 0 { return "处罚 \(penalties)" }
+        if deletedLaps > 0 { return "圈速取消 \(deletedLaps)" }
         return "无赛会警告"
     }
 }
@@ -23,10 +25,14 @@ enum RaceControlAnalyzer {
             let numbers = driverNumbers(message)
             guard !numbers.isEmpty else { continue }
             let text = message.message.uppercased()
-            if text.contains("NO FURTHER ACTION") { continue }
+            if text.contains("NO FURTHER ACTION") || text.contains("PENALTY SERVED") || text.contains("PENALTY HAS BEEN SERVED") { continue }
             for number in numbers {
                 var summary = result[number] ?? DriverWarningSummary()
-                if text.contains("PENALTY") || text.contains("PENALISED") || text.contains("DISQUALIFIED") {
+                if text.contains("DELETED") && text.contains("TRACK LIMITS") {
+                    summary.deletedLaps += 1
+                } else if text.contains("BLACK AND WHITE") && text.contains("TRACK LIMITS") {
+                    summary.trackLimits += 1
+                } else if text.contains("PENALTY") || text.contains("PENALISED") || text.contains("DISQUALIFIED") {
                     summary.penalties += 1
                 } else if text.contains("INVESTIGATION") || text.contains("INVESTIGATED") || text.contains("NOTED") {
                     summary.investigations += 1

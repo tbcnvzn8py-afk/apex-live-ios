@@ -18,13 +18,27 @@ final class WarningAndLocationTests: XCTestCase {
             message(63, "NO FURTHER ACTION FOR CAR 63 (RUS)", seconds: 5)
         ]
         let summaries = RaceControlAnalyzer.summaries(messages)
-        XCTAssertEqual(summaries[87]?.trackLimits, 1)
+        XCTAssertEqual(summaries[87]?.trackLimits, 0)
+        XCTAssertEqual(summaries[87]?.deletedLaps, 1)
         XCTAssertEqual(summaries[87]?.flags, 1)
-        XCTAssertEqual(summaries[87]?.total, 2)
-        XCTAssertEqual(summaries[87]?.primaryText, "赛道限制 1")
+        XCTAssertEqual(summaries[87]?.total, 1)
+        XCTAssertEqual(summaries[87]?.primaryText, "旗帜警告 1")
         XCTAssertEqual(summaries[63]?.investigations, 1)
         XCTAssertEqual(summaries[63]?.penalties, 1)
         XCTAssertEqual(summaries[63]?.total, 2)
+    }
+
+    func testTrackLimitFlagAndPenaltyServedAreNotDoubleCounted() {
+        let messages = [
+            message(18, "BLACK AND WHITE FLAG FOR CAR 18 (STR) - TRACK LIMITS", seconds: 1),
+            message(18, "5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS", seconds: 2),
+            message(18, "FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS", seconds: 3)
+        ]
+        let summary = RaceControlAnalyzer.summaries(messages)[18]
+        XCTAssertEqual(summary?.trackLimits, 1)
+        XCTAssertEqual(summary?.penalties, 1)
+        XCTAssertEqual(summary?.deletedLaps, 0)
+        XCTAssertEqual(summary?.total, 2)
     }
 
     func testMultiCarIncidentAssignsEveryMentionedDriver() {
