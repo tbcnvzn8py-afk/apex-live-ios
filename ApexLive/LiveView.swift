@@ -154,7 +154,9 @@ struct LiveView: View {
                         Button { selectedEntry = entry } label: {
                             LeaderboardRow(
                             entry: entry, isFavorite: model.isFavorite(entry.driver.driverNumber),
-                            warningCount: model.warningSummaries[entry.driver.driverNumber]?.total ?? 0,
+                            warningCount: model.warningSummaries[entry.driver.driverNumber]?.warningTotal ?? 0,
+                            investigationCount: model.warningSummaries[entry.driver.driverNumber]?.investigations ?? 0,
+                            penaltyCount: model.warningSummaries[entry.driver.driverNumber]?.penalties ?? 0,
                             deletedLapCount: model.warningSummaries[entry.driver.driverNumber]?.deletedLaps ?? 0
                         )
                         }

@@ -8,6 +8,7 @@ struct DriverWarningSummary: Hashable {
     var penalties = 0
 
     var total: Int { trackLimits + flags + investigations + penalties }
+    var warningTotal: Int { trackLimits + flags }
     var primaryText: String {
         if trackLimits > 0 { return "赛道限制 \(trackLimits)" }
         if flags > 0 { return "旗帜警告 \(flags)" }

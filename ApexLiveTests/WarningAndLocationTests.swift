@@ -22,6 +22,8 @@ final class WarningAndLocationTests: XCTestCase {
         XCTAssertEqual(summaries[87]?.deletedLaps, 1)
         XCTAssertEqual(summaries[87]?.flags, 1)
         XCTAssertEqual(summaries[87]?.total, 1)
+        XCTAssertEqual(summaries[87]?.warningTotal, 1)
+        XCTAssertEqual(summaries[63]?.warningTotal, 0)
         XCTAssertEqual(summaries[87]?.primaryText, "旗帜警告 1")
         XCTAssertEqual(summaries[63]?.investigations, 1)
         XCTAssertEqual(summaries[63]?.penalties, 1)
@@ -39,6 +41,7 @@ final class WarningAndLocationTests: XCTestCase {
         XCTAssertEqual(summary?.penalties, 1)
         XCTAssertEqual(summary?.deletedLaps, 0)
         XCTAssertEqual(summary?.total, 2)
+        XCTAssertEqual(summary?.warningTotal, 1)
     }
 
     func testMultiCarIncidentAssignsEveryMentionedDriver() {
